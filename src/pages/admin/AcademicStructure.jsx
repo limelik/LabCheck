@@ -1,7 +1,9 @@
 import AdminSidebar from "./AdminSidebar.jsx";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function AcademicStructure() {
+  const { t } = usePreferences();
   const {
     academicGroups,
     academicUnits,
@@ -14,7 +16,7 @@ export default function AcademicStructure() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Academic Structure</h1>
+        <h1 className="page-title">{t("Academic Structure")}</h1>
 
         <div className="structure-stack">
           {academicUnits.map((unit) => {
@@ -31,9 +33,7 @@ export default function AcademicStructure() {
                     </h2>
                     <div className="placement-meta">{unit.code}</div>
                   </div>
-                  <span className="placement-chip">
-                    {unitSpecializations.length} specializations
-                  </span>
+                  <span className="placement-chip">{t("{0} specializations", unitSpecializations.length)}</span>
                 </div>
 
                 <div className="structure-branch-list">
@@ -56,12 +56,8 @@ export default function AcademicStructure() {
                             return (
                               <article key={group.id} className="placement-stat">
                                 <div className="placement-stat-label">{group.code}</div>
-                                <div className="placement-stat-value" style={{ fontSize: "1rem" }}>
-                                  {group.studentCount} students
-                                </div>
-                                <div className="placement-meta" style={{ marginTop: "0.4rem" }}>
-                                  Auto labs: {group.recommendedLabCount}
-                                </div>
+                                <div className="placement-stat-value" style={{ fontSize: "1rem" }}>{t("{0} students", group.studentCount)}</div>
+                                <div className="placement-meta" style={{ marginTop: "0.4rem" }}>{t("Auto labs: {0}", group.recommendedLabCount)}</div>
                                 <div className="chip-row" style={{ marginTop: "0.65rem" }}>
                                   {groupLabGroups.map((labGroup) => (
                                     <span key={labGroup.id} className="sidebar-inline-chip">

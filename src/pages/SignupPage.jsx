@@ -3,8 +3,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { apiRequest } from "../lib/api.js";
+import { usePreferences } from "../i18n/preferences.js";
 
 export default function SignupPage() {
+  const { language, t } = usePreferences();
   const { signup, verifyEmail } = useAuth();
 
   const [firstName, setFirstName] = useState("");
@@ -32,6 +34,7 @@ export default function SignupPage() {
         lastName,
         email,
         password,
+        language,
       });
       setVerificationPending(true);
       setInfo(result.message);
@@ -50,7 +53,7 @@ export default function SignupPage() {
     try {
       const result = await apiRequest("/api/auth/resend-verification", {
         method: "POST",
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, language }),
       });
       setInfo(result.message);
     } catch (err) {
@@ -82,13 +85,13 @@ export default function SignupPage() {
     <div className="auth-page auth-login-page">
       <div className="auth-shell"><div className="auth-card">
         <Link to="/login" className="auth-login-brand">LabCheck</Link>
-        <h2 className="auth-title">{verificationPending ? "Verify Email" : "Sign Up"}</h2>
+        <h2 className="auth-title">{verificationPending ? t("Verify Email") : t("Sign Up")}</h2>
 
         {verificationPending ? (
           <form className="auth-form" onSubmit={handleVerify}>
-            <div className="auth-info">Enter the 6-digit code sent to {email}.</div>
+            <div className="auth-info">{t("Enter the 6-digit code sent to {0}.", email)}</div>
             <label className="auth-label">
-              Verification Code
+              {t("Verification Code")}
               <input
                 type="text"
                 className="auth-input"
@@ -102,28 +105,28 @@ export default function SignupPage() {
                 disabled={verified}
               />
             </label>
-            {error && <div className="auth-error">{error}</div>}
-            {info && <div className="auth-info">{info}</div>}
+            {error && <div className="auth-error">{t(error)}</div>}
+            {info && <div className="auth-info">{t(info)}</div>}
             {!verified && (
               <>
                 <button type="submit" className="auth-primary-btn" disabled={loading}>
-                  {loading ? "Verifying..." : "Verify Email"}
+                  {loading ? t("Verifying...") : t("Verify Email")}
                 </button>
                 <button type="button" className="auth-forgot-link" onClick={handleResend} disabled={loading}>
-                  Resend verification code
+                  {t("Resend verification code")}
                 </button>
               </>
             )}
             {verified && approved && (
               <Link to="/login" className="auth-primary-btn">
-                Go to Log In
+                {t("Go to Log In")}
               </Link>
             )}
           </form>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit}>
             <label className="auth-label">
-              First Name
+              {t("First Name")}
               <input
                 type="text"
                 className="auth-input"
@@ -136,7 +139,7 @@ export default function SignupPage() {
             </label>
 
             <label className="auth-label">
-              Last Name
+              {t("Last Name")}
               <input
                 type="text"
                 className="auth-input"
@@ -149,7 +152,7 @@ export default function SignupPage() {
             </label>
 
             <label className="auth-label">
-              Email
+              {t("Email")}
               <input
                 type="email"
                 className="auth-input"
@@ -161,10 +164,10 @@ export default function SignupPage() {
               />
             </label>
 
-            {identity && <p className="auth-info">{identity.role === "STUDENT" ? `Student · ${identity.groupCode}` : "Teacher"}</p>}
+            {identity && <p className="auth-info">{identity.role === "STUDENT" ? t("Student · {0}", identity.groupCode) : t("Teacher")}</p>}
 
             <label className="auth-label">
-              Password
+              {t("Password")}
               <input
                 type="password"
                 className="auth-input"
@@ -174,22 +177,22 @@ export default function SignupPage() {
                 autoComplete="new-password"
                 required
               />
-              <small>Use at least 10 characters.</small>
+              <small>{t("Use at least 10 characters.")}</small>
             </label>
 
-            {error && <div className="auth-error">{error}</div>}
-            {info && <div className="auth-info">{info}</div>}
+            {error && <div className="auth-error">{t(error)}</div>}
+            {info && <div className="auth-info">{t(info)}</div>}
 
             <button type="submit" className="auth-primary-btn" disabled={loading}>
-              {loading ? "Creating..." : "Create Account"}
+              {loading ? t("Creating...") : t("Create Account")}
             </button>
           </form>
         )}
 
         <div className="auth-footer-row">
-          <span>Already have an account?</span>
+          <span>{t("Already have an account?")}</span>
           <Link to="/login" className="auth-link">
-            Log in
+            {t("Log in")}
           </Link>
         </div>
       </div></div>

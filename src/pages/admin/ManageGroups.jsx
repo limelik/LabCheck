@@ -1,7 +1,9 @@
 import { useState } from "react";
 import AdminSidebar from "./AdminSidebar";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function ManageGroups() {
+  const { t } = usePreferences();
 
   const [groups, setGroups] = useState([
     { id: 1, name: "TT319", subgroups: [1] },
@@ -56,23 +58,23 @@ export default function ManageGroups() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Manage Groups</h1>
+        <h1 className="page-title">{t("Manage Groups")}</h1>
 
         {/* ADD GROUP FORM */}
         <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <h3>Add New Group</h3>
+          <h3>{t("Add New Group")}</h3>
 
           <div style={{ display: "flex", gap: "1rem", marginTop: "0.75rem" }}>
             <input
               type="text"
-              placeholder="Group Name (e.g., TT319)"
+              placeholder={t("Group Name (e.g., TT319)")}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               className="form-input"
             />
 
             <button className="primary-button" onClick={addGroup}>
-              Add
+              {t("Add")}
             </button>
           </div>
         </div>
@@ -82,9 +84,9 @@ export default function ManageGroups() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Group</th>
-                <th>Labs</th>
-                <th style={{ width: "150px" }}>Actions</th>
+                <th>{t("Group")}</th>
+                <th>{t("Labs")}</th>
+                <th style={{ width: "150px" }}>{t("Actions")}</th>
               </tr>
             </thead>
 
@@ -100,7 +102,7 @@ export default function ManageGroups() {
                           key={sub}
                           className="subgroup-pill"
                           style={{
-                            background: "#e5e7eb",
+                            background: "var(--button-neutral)",
                             borderRadius: "8px",
                             padding: "4px 8px",
                             fontSize: "0.85rem",
@@ -108,7 +110,7 @@ export default function ManageGroups() {
                             alignItems: "center",
                           }}
                         >
-                          Lab {sub}
+                          {t("Lab Group {0}", sub)}
                           {g.subgroups.length > 1 && (
                             <button
                               onClick={() => removeSubgroup(g.id, sub)}
@@ -129,15 +131,15 @@ export default function ManageGroups() {
                         className="small-button"
                         onClick={() => addSubgroup(g.id)}
                       >
-                        ➕ Add
+                        {t("➕ Add")}
                       </button>
                     </div>
                   </td>
 
                   <td>
                     <div style={{ display: "flex", gap: "0.5rem" }}>
-                      <button className="table-btn edit">Edit</button>
-                      <button className="table-btn delete">Delete</button>
+                      <button className="table-btn edit">{t("Edit")}</button>
+                      <button className="table-btn delete">{t("Delete")}</button>
                     </div>
                   </td>
                 </tr>
@@ -146,7 +148,7 @@ export default function ManageGroups() {
               {groups.length === 0 && (
                 <tr>
                   <td colSpan="3" style={{ textAlign: "center" }}>
-                    No groups found
+                    {t("No groups found")}
                   </td>
                 </tr>
               )}

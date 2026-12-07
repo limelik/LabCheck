@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import DashboardLayout from "../../layout/DashboardLayout.jsx";
 import { getLabTitle } from "../../data/labData.js";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
 const VIEWS = {
   OVERVIEW: "overview",
@@ -18,11 +19,8 @@ function getStatusBadgeClass(status) {
   return "status-badge status-badge-neutral";
 }
 
-function formatStatusLabel(request) {
-  return request?.status ?? "NO REQUEST";
-}
-
 export default function StudentDashboard() {
+  const { t } = usePreferences();
   const {
     createLabChangeRequest,
     currentStudent,
@@ -85,7 +83,7 @@ export default function StudentDashboard() {
     <DashboardLayout>
       <div className="student-layout">
         <aside className="student-sidebar">
-          <h3 className="sidebar-section-title">My Subjects</h3>
+          <h3 className="sidebar-section-title">{t("My Subjects")}</h3>
           <div className="student-subject-list">
             {subjectPlacements.map((placement) => (
               <button
@@ -112,7 +110,7 @@ export default function StudentDashboard() {
             }
             onClick={() => setView(VIEWS.PROGRESS)}
           >
-            Progress Overview
+            {t("Progress Overview")}
           </button>
 
           <button
@@ -122,7 +120,7 @@ export default function StudentDashboard() {
             onClick={() => setView(VIEWS.REQUESTS)}
             style={{ marginTop: "0.5rem" }}
           >
-            Lab Change Requests
+            {t("Lab Change Requests")}
           </button>
         </aside>
 
@@ -172,51 +170,52 @@ function StudentOverview({
   studentName,
   subjectPlacements,
 }) {
+  const { t } = usePreferences();
   return (
     <div className="student-panel">
       <section className="student-welcome">
         <div className="student-welcome-copy">
-          <p className="student-welcome-kicker">Student dashboard</p>
-          <h1>Welcome back, {studentName.split(" ")[0]}!</h1>
+          <p className="student-welcome-kicker">{t("Student dashboard")}</p>
+          <h1>{t("Welcome back, {0}!", studentName.split(" ")[0])}</h1>
           <p className="student-welcome-description">
-            Your lab progress, current groups, and next steps — all in one place.
+            {t("Your lab progress, current groups, and next steps — all in one place.")}
           </p>
           <div className="student-welcome-meta">
-            <span><span className="student-welcome-dot" />{subjectPlacements.length} active subjects</span>
-            <span>{completedCount} labs completed</span>
+            <span><span className="student-welcome-dot" />{t("{0} active subjects", subjectPlacements.length)}</span>
+            <span>{t("{0} labs completed", completedCount)}</span>
           </div>
         </div>
         <div className="student-welcome-mark" aria-hidden="true">LC</div>
       </section>
 
       <div className="student-card">
-        <h2 className="student-card-title">Quick Stats</h2>
+        <h2 className="student-card-title">{t("Quick Stats")}</h2>
         <div className="quick-stats-row">
           <div className="quick-stat-card quick-stat-completed">
-            <div className="quick-stat-label">Completed Labs</div>
+            <div className="quick-stat-label">{t("Completed Labs")}</div>
             <div className="quick-stat-value">{completedCount}</div>
           </div>
 
           <div className="quick-stat-card quick-stat-pending">
-            <div className="quick-stat-label">Pending Labs</div>
+            <div className="quick-stat-label">{t("Pending Labs")}</div>
             <div className="quick-stat-value">{pendingCount}</div>
           </div>
 
           <div className="quick-stat-card quick-stat-request">
-            <div className="quick-stat-label">Pending Requests</div>
+            <div className="quick-stat-label">{t("Pending Requests")}</div>
             <div className="quick-stat-value">{pendingRequestCount}</div>
           </div>
         </div>
       </div>
 
       <div className="student-card">
-        <h2 className="student-card-title">Current Lab Membership</h2>
+        <h2 className="student-card-title">{t("Current Lab Membership")}</h2>
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Subject</th>
-              <th>Current Lab</th>
-              <th>Request Status</th>
+              <th>{t("Subject")}</th>
+              <th>{t("Current Lab")}</th>
+              <th>{t("Request Status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -226,7 +225,7 @@ function StudentOverview({
                 <td>{placement.currentLabGroup.code}</td>
                 <td>
                   <span className={getStatusBadgeClass(placement.latestRequest?.status)}>
-                    {formatStatusLabel(placement.latestRequest)}
+                    {t(placement.latestRequest?.status ?? "NO REQUEST")}
                   </span>
                 </td>
               </tr>
@@ -239,6 +238,7 @@ function StudentOverview({
 }
 
 function SubjectLabs({ labsByOffering, placement, subject }) {
+  const { t } = usePreferences();
   const { isFirstMidtermLockedForOffering } = useLabChange();
   const subjectLabs = labsByOffering[placement.offering.id] ?? [];
   const visibleLabs = isFirstMidtermLockedForOffering(placement.offering.id)
@@ -247,17 +247,17 @@ function SubjectLabs({ labsByOffering, placement, subject }) {
   return (
     <div className="student-panel">
       <header className="student-header">
-        <h1>{subject.name} - Lab Assignments</h1>
+        <h1>{t("{0} - Lab Assignments", subject.name)}</h1>
       </header>
 
       <div className="student-card">
         <div className="placement-card-header">
           <div>
             <h2 className="student-card-title" style={{ marginBottom: "0.35rem" }}>
-              Current Lab
+              {t("Current Lab")}
             </h2>
             <div className="placement-meta">
-              {placement.academicGroup.code} • {placement.offering.academicYear} • {placement.offering.semester}
+              {placement.academicGroup.code} • {placement.offering.academicYear} • {t(placement.offering.semester)}
             </div>
           </div>
           <span className="placement-chip">{placement.currentLabGroup.code}</span>
@@ -267,7 +267,7 @@ function SubjectLabs({ labsByOffering, placement, subject }) {
       <div className="lab-list">
         {visibleLabs.map((lab) => (
           <article key={lab.id} className="lab-card">
-            <h3 className="lab-title">Midterm {lab.midtermNo ?? 1} · {getLabTitle(lab)}</h3>
+            <h3 className="lab-title">{t("Midterm {0} · {1}", lab.midtermNo ?? 1, getLabTitle(lab, t))}</h3>
             {lab.description && <p className="lab-description">{lab.description}</p>}
 
             {(lab.attachments ?? []).length > 0 && (
@@ -285,21 +285,21 @@ function SubjectLabs({ labsByOffering, placement, subject }) {
 }
 
 function StudentRequestPage({ createLabChangeRequest, subjectPlacements }) {
+  const { t } = usePreferences();
   return (
     <div className="student-panel">
       <header className="student-header">
-        <h1>Lab Change Requests</h1>
+        <h1>{t("Lab Change Requests")}</h1>
       </header>
 
       <div className="student-card">
         <div className="placement-card-header">
           <div>
             <h2 className="student-card-title" style={{ marginBottom: "0.35rem" }}>
-              Request workflow
+              {t("Request workflow")}
             </h2>
             <div className="placement-meta">
-              System keeps current lab until teacher approves. One pending request allowed per subject
-              enrollment.
+              {t("System keeps current lab until teacher approves. One pending request allowed per subject enrollment.")}
             </div>
           </div>
         </div>
@@ -319,6 +319,7 @@ function StudentRequestPage({ createLabChangeRequest, subjectPlacements }) {
 }
 
 function StudentRequestCard({ createLabChangeRequest, placement }) {
+  const { t } = usePreferences();
   const [requestedLabGroupId, setRequestedLabGroupId] = useState(
     placement.labGroupOptions.find((item) => item.id !== placement.currentLabGroup.id)?.id ?? ""
   );
@@ -333,11 +334,11 @@ function StudentRequestCard({ createLabChangeRequest, placement }) {
     });
 
     if (!result.ok) {
-      alert(result.message);
+      alert(t(result.message));
       return;
     }
 
-    alert("Lab change request submitted.");
+    alert(t("Lab change request submitted."));
   };
 
   return (
@@ -347,12 +348,10 @@ function StudentRequestCard({ createLabChangeRequest, placement }) {
           <h3 className="lab-title" style={{ marginBottom: "0.35rem" }}>
             {placement.subject.name}
           </h3>
-          <div className="placement-meta">
-            Current lab: {placement.currentLabGroup.code}
-          </div>
+          <div className="placement-meta">{t("Current lab: {0}", placement.currentLabGroup.code)}</div>
         </div>
         <span className={getStatusBadgeClass(latestRequest?.status)}>
-          {formatStatusLabel(latestRequest)}
+          {t(latestRequest?.status ?? "NO REQUEST")}
         </span>
       </div>
 
@@ -363,7 +362,7 @@ function StudentRequestCard({ createLabChangeRequest, placement }) {
           value={requestedLabGroupId}
           onChange={(event) => setRequestedLabGroupId(event.target.value)}
         >
-          <option value="">Select requested lab</option>
+          <option value="">{t("Select requested lab")}</option>
           {placement.labGroupOptions
             .filter((item) => item.id !== placement.currentLabGroup.id)
             .map((item) => (
@@ -378,7 +377,7 @@ function StudentRequestCard({ createLabChangeRequest, placement }) {
           disabled={!canSubmitRequest}
           onClick={submitRequest}
         >
-          Request Change
+          {t("Request Change")}
         </button>
       </div>
     </article>
@@ -386,11 +385,12 @@ function StudentRequestCard({ createLabChangeRequest, placement }) {
 }
 
 function StudentProgressOverview({ labsByOffering, placements, teacherProgressByOffering }) {
+  const { t } = usePreferences();
   const { isFirstMidtermLockedForOffering } = useLabChange();
 
   return (
     <div className="student-panel">
-      <header className="student-header"><h1>Progress Overview</h1></header>
+      <header className="student-header"><h1>{t("Progress Overview")}</h1></header>
       {placements.map((placement) => {
         const subjectLabs = labsByOffering[placement.offering.id] ?? [];
         const midtermNumbers = isFirstMidtermLockedForOffering(placement.offering.id) ? [1, 2] : [1];
@@ -418,36 +418,31 @@ function StudentProgressOverview({ labsByOffering, placements, teacherProgressBy
 
           return (
             <div className="student-card" key={`${placement.enrollment.id}-${midtermNo}`}>
-              <h2>{placement.subject.name} — midterm {midtermNo}{midtermNo === 1 && midtermNumbers.length === 2 ? " (locked)" : ""}</h2>
-              {midtermLabs.length === 0 ? <p>No labs yet.</p> : (
+              <h2>{t("{0} — midterm {1}{2}", placement.subject.name, midtermNo, midtermNo === 1 && midtermNumbers.length === 2 ? t(" (locked)") : "")}</h2>
+              {midtermLabs.length === 0 ? <p>{t("No labs yet.")}</p> : (
                 <table className="progress-table">
-                  <thead><tr><th>Lab</th><th>Max points</th><th>Grade</th><th>Attendance</th></tr></thead>
+                  <thead><tr><th>{t("Lab")}</th><th>{t("Max points")}</th><th>{t("Grade")}</th><th>{t("Attendance")}</th></tr></thead>
                   <tbody>
                     {midtermLabs.map((lab) => {
                       const result = subjectProgress[lab.id] ?? {};
                       return (
                         <tr key={lab.id}>
-                          <td>{getLabTitle(lab)}</td>
+                          <td>{getLabTitle(lab, t)}</td>
                           <td>{lab.difficulty}</td>
                           <td>{Number.isInteger(result.grade) ? result.grade : "—"}</td>
-                          <td>{result.attendance ?? "Unmarked"}</td>
+                          <td>{t(result.attendance ?? "Unmarked")}</td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
               )}
-              <p>
-                Absences: {absences} · Eligibility: {notAllowed ? "Not allowed" : "Allowed"}
-                {" · "}Lab points: {score ?? "—"} / 16
-                {" · "}Exam: {examScore ?? "—"} / 4
-                {" · "}Overall: {notAllowed ? "Not allowed" : overallScore ?? "—"} / 20
-              </p>
+              <p>{t("Absences: {0} · Eligibility: {1} · Lab points: {2} / 16  · Exam: {3} / 4  · Overall: {4} / 20", absences, notAllowed ? t("Not allowed") : t("Allowed"), score ?? "—", examScore ?? "—", notAllowed ? t("Not allowed") : overallScore ?? "—")}</p>
             </div>
           );
         });
       })}
-      <p className="legend">Whole-number grades · 3+ absences: Not allowed · Each midterm has 16 lab points and a 4-point exam</p>
+      <p className="legend">{t("Whole-number grades · 3+ absences: Not allowed · Each midterm has 16 lab points and a 4-point exam")}</p>
     </div>
   );
 }

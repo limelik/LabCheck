@@ -2,8 +2,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { usePreferences } from "../i18n/preferences.js";
 
 export default function AdminLoginModal({ onClose }) {
+  const { t } = usePreferences();
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -28,15 +30,15 @@ export default function AdminLoginModal({ onClose }) {
     <div className="modal-backdrop">
       <div className="modal-card">
         <div className="modal-header">
-          <h2>Administrator Login</h2>
-          <button className="modal-close" onClick={onClose}>
+          <h2>{t("Administrator Login")}</h2>
+          <button className="modal-close" aria-label={t("Close")} onClick={onClose}>
             ×
           </button>
         </div>
 
         <form className="auth-form" onSubmit={handleAdminLogin}>
           <label className="auth-label">
-            Email
+            {t("Email")}
             <input
               type="email"
               className="auth-input"
@@ -47,7 +49,7 @@ export default function AdminLoginModal({ onClose }) {
           </label>
 
           <label className="auth-label">
-            Password
+            {t("Password")}
             <input
               type="password"
               className="auth-input"
@@ -58,10 +60,10 @@ export default function AdminLoginModal({ onClose }) {
             />
           </label>
 
-          {error && <div className="auth-error">{error}</div>}
+          {error && <div className="auth-error">{t(error)}</div>}
 
           <button type="submit" className="auth-primary-btn">
-            Log in as Admin
+            {t("Log in as Admin")}
           </button>
         </form>
       </div>

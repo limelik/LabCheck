@@ -7,8 +7,10 @@ import "./TeacherProgressTable.css";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
 import { midtermFieldId } from "../../data/midtermReadiness.js";
 import MidtermControls from "./MidtermControls.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function TeacherProgressTable({ groupId, offeringId, subgroupId, onNavigateToMissing, progressTarget }) {
+  const { t } = usePreferences();
   const {
     enrollments,
     getActiveMidtermForOffering,
@@ -57,7 +59,7 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
 
   if (!labList.length || !students.length) {
     return <><MidtermControls offeringId={offeringId} onNavigateToMissing={onNavigateToMissing} />
-      <p className="placeholder">No progress data available for midterm {activeMidterm}.</p></>;
+      <p className="placeholder">{t("No progress data available for midterm {0}.", activeMidterm)}</p></>;
   }
 
   // Attendance: present → absent → empty → present ...
@@ -78,7 +80,7 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
       grade: current.grade === "empty" ? null : current.grade,
       attendance,
     });
-    if (!result.ok) alert(result.message);
+    if (!result.ok) alert(t(result.message));
   };
 
   // Grade dropdown update
@@ -92,7 +94,7 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
       grade: value === "" ? null : Number(value),
       attendance: current.attendance,
     });
-    if (!result.ok) alert(result.message);
+    if (!result.ok) alert(t(result.message));
   };
 
   const handleExamChange = async (index, value) => {
@@ -102,7 +104,7 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
       midtermNo: activeMidterm,
       score: value === "" ? null : Number(value),
     });
-    if (!result.ok) alert(result.message);
+    if (!result.ok) alert(t(result.message));
   };
 
   const renderAttendanceBox = (s) => {
@@ -152,15 +154,15 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
       .filter((s) => s.absences >= 3);
 
     if (notAllowedList.length === 0) {
-      alert("No students Not allowed.");
+      alert(t("There are no ineligible students to export."));
       return;
     }
 
     const worksheet = XLSX.utils.json_to_sheet(
       notAllowedList.map((s) => ({
-        Name: s.name,
-        Absences: s.absences,
-        Midterm: "Not allowed",
+        [t("Name")]: s.name,
+        [t("Absences")]: s.absences,
+        [t("Midterm")]: t("Not allowed"),
       }))
     );
 
@@ -179,29 +181,24 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
   return (
     <div>
       <MidtermControls offeringId={offeringId} onNavigateToMissing={onNavigateToMissing} />
-      <h2>
-        Progress Overview — {labGroupLabel(groupId, subgroupId)} — midterm {activeMidterm}
-      </h2>
+      <h2>{t("Progress Overview — {0} — midterm {1}", labGroupLabel(groupId, subgroupId), activeMidterm)}</h2>
 
-      <table className="progress-table">
+      <div className="table-scroll">
+        <table className="progress-table">
         <thead>
           <tr>
-            <th>Student Name</th>
+            <th>{t("Student Name")}</th>
 
             {labList.map((lab) => (
-              <th key={lab.id}>
-                Lab {getLabNumber(lab)}
-                <div style={{ fontSize: 12, opacity: 0.7 }}>
-                  Diff: {lab.difficulty ?? 1}
-                </div>
+              <th key={lab.id}>{t("Lab {0}", getLabNumber(lab))}<div style={{ fontSize: 12, opacity: 0.7 }}>{t("Diff: {0}", lab.difficulty ?? 1)}</div>
               </th>
             ))}
 
-            <th>Absences</th>
-            <th>Midterm</th>
-            <th>Lab points (0–16)</th>
-            <th>Exam (0–4)</th>
-            <th>Overall (0–20)</th>
+            <th>{t("Absences")}</th>
+            <th>{t("Midterm")}</th>
+            <th>{t("Lab points (0–16)")}</th>
+            <th>{t("Exam (0–4)")}</th>
+            <th>{t("Overall (0–20)")}</th>
           </tr>
         </thead>
 
@@ -212,7 +209,7 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
             const labPoints = calculateLabPoints(s);
             const examScore = s.examScores?.[activeMidterm];
             const overallPoints = notAllowed
-              ? "Not allowed"
+              ? t("Not allowed")
               : labPoints === "" || examScore == null
                 ? "—"
                 : labPoints + examScore;
@@ -238,13 +235,13 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
                         <select
                           className="grade-select"
                           id={midtermFieldId(s.enrollmentId, activeMidterm, "grade", lab.id)}
-                          aria-label={`Grade for ${s.name}, lab ${getLabNumber(lab)}`}
+                          aria-label={t("Grade for {0}, lab {1}", s.name, getLabNumber(lab))}
                           value={entry.grade === "empty" ? "" : entry.grade}
                           onChange={(e) =>
                             handleGradeChange(index, lab.id, e.target.value)
                           }
                           disabled={readOnly}
-                          title={`Grade 0–${lab.difficulty ?? 1}`}
+                          title={t("Grade 0–{0}", lab.difficulty ?? 1)}
                         >
                           <option value="">—</option>
                           {Array.from(
@@ -261,12 +258,12 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
                         <button
                           type="button"
                           id={midtermFieldId(s.enrollmentId, activeMidterm, "attendance", lab.id)}
-                          aria-label={`Attendance for ${s.name}, lab ${getLabNumber(lab)}: ${entry.attendance}`}
+                          aria-label={t("Attendance for {0}, lab {1}: {2}", s.name, getLabNumber(lab), t(entry.attendance))}
                           disabled={readOnly}
                           className={attClass}
                           onClick={() => handleAttendanceClick(index, lab.id)}
                           style={{ cursor: readOnly ? "default" : "pointer" }}
-                          title="Click to cycle attendance"
+                          title={t("Click to cycle attendance")}
                         >
                           {attSymbol}
                         </button>
@@ -278,7 +275,7 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
                 <td style={{ textAlign: "center" }}>{absences}</td>
 
                 <td style={{ textAlign: "center", fontWeight: 700 }}>
-                  {notAllowed ? "Not allowed" : "Allowed"}
+                  {notAllowed ? t("Not allowed") : t("Allowed")}
                 </td>
 
                 <td style={{ textAlign: "center" }}>
@@ -288,7 +285,7 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
                   <select
                     className="grade-select"
                     id={midtermFieldId(s.enrollmentId, activeMidterm, "exam")}
-                    aria-label={`Exam score for ${s.name}, midterm ${activeMidterm}`}
+                    aria-label={t("Exam score for {0}, midterm {1}", s.name, activeMidterm)}
                     value={examScore ?? ""}
                     onChange={(event) => handleExamChange(index, event.target.value)}
                     disabled={readOnly}
@@ -306,18 +303,17 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
             );
           })}
         </tbody>
-      </table>
+        </table>
+      </div>
 
       {/* Legend */}
       <div className="legend">
-        Grade: 0..Difficulty &nbsp;&nbsp; Ն = Present &nbsp;&nbsp; Բ = Absent
-        &nbsp;&nbsp; Lab points: 0–16 &nbsp;&nbsp; Exam: 0–4
-        &nbsp;&nbsp; Overall: 0–20 &nbsp;&nbsp; 3+ absences → Not allowed
+        {t("Grade: 0..Difficulty    Ն = Present    Բ = Absent Lab points: 0–16    Exam: 0–4 Overall: 0–20    3+ absences → Not allowed")}
       </div>
 
       {/* Export button */}
       <button className="export-btn" onClick={exportNotAllowedToExcel}>
-        ⬇ Export Not allowed
+        {t("⬇ Export Not allowed")}
       </button>
     </div>
   );

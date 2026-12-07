@@ -5,9 +5,10 @@ import TeacherSidebar from "./TeacherSidebar.jsx";
 import TeacherLabManager from "./TeacherLabManager.jsx";
 import TeacherProgressTable from "./TeacherProgressTable.jsx";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
-function formatTimestamp(value) {
-  return new Intl.DateTimeFormat("en-GB", {
+function formatTimestamp(value, locale) {
+  return new Intl.DateTimeFormat(locale, {
     year: "numeric",
     month: "short",
     day: "2-digit",
@@ -23,6 +24,7 @@ function getStatusBadgeClass(status) {
 }
 
 export default function TeacherDashboard() {
+  const { t } = usePreferences();
   const {
     approveLabChangeRequest,
     currentTeacher,
@@ -104,7 +106,7 @@ export default function TeacherDashboard() {
     const result = await approveLabChangeRequest(requestId);
 
     if (!result.ok) {
-      alert(result.message);
+      alert(t(result.message));
     }
   };
 
@@ -112,7 +114,7 @@ export default function TeacherDashboard() {
     const result = await rejectLabChangeRequest(requestId);
 
     if (!result.ok) {
-      alert(result.message);
+      alert(t(result.message));
     }
   };
 
@@ -149,11 +151,11 @@ export default function TeacherDashboard() {
           )}
 
           {view !== "requests" && selectedSubject && !selectedGroup && (
-            <p className="placeholder">Select a group.</p>
+            <p className="placeholder">{t("Select a group.")}</p>
           )}
 
           {view !== "requests" && selectedSubject && selectedGroup && !selectedOffering && (
-            <p className="placeholder">Select an academic year and semester offering.</p>
+            <p className="placeholder">{t("Select an academic year and semester offering.")}</p>
           )}
 
           {view !== "requests" && selectedOffering && !selectedSubgroup && (
@@ -166,7 +168,7 @@ export default function TeacherDashboard() {
                 progressTarget={progressTarget}
               />
               <p className="placeholder" style={{ marginTop: "1rem" }}>
-                Select a subgroup on left to open Progress Overview.
+                {t("Select a subgroup on left to open Progress Overview.")}
               </p>
             </>
           )}
@@ -212,38 +214,39 @@ function TeacherRequestQueue({
   recentDecisionRows,
   rejectRequest,
 }) {
+  const { locale, t } = usePreferences();
   return (
     <div>
       <div className="student-card">
         <div className="placement-card-header">
           <div>
             <h2 className="student-card-title" style={{ marginBottom: "0.35rem" }}>
-              Pending Lab Change Requests
+              {t("Pending Lab Change Requests")}
             </h2>
             <div className="placement-meta">
               Approve moves `student_subject_enrollments.lab_group_id`. Reject keeps enrollment
               unchanged.
             </div>
           </div>
-          <span className="placement-chip">{pendingRows.length} pending</span>
+          <span className="placement-chip">{t("{0} pending", pendingRows.length)}</span>
         </div>
 
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Student</th>
-              <th>Offering</th>
-              <th>Current Lab</th>
-              <th>Requested Lab</th>
-              <th>Requested At</th>
-              <th>Actions</th>
+              <th>{t("Student")}</th>
+              <th>{t("Offering")}</th>
+              <th>{t("Current Lab")}</th>
+              <th>{t("Requested Lab")}</th>
+              <th>{t("Requested At")}</th>
+              <th>{t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {pendingRows.length === 0 ? (
               <tr>
                 <td colSpan="6" style={{ textAlign: "center" }}>
-                  No pending requests in your offerings.
+                  {t("No pending requests in your offerings.")}
                 </td>
               </tr>
             ) : (
@@ -253,22 +256,22 @@ function TeacherRequestQueue({
                   <td>
                     {enrollmentRow.subject.name} ({enrollmentRow.academicGroup.code})
                     <div className="placement-meta">
-                      {enrollmentRow.offering.academicYear} · {enrollmentRow.offering.semester}
+                      {enrollmentRow.offering.academicYear} · {t(enrollmentRow.offering.semester)}
                     </div>
                   </td>
                   <td>{request.currentLabGroupId}</td>
                   <td>{request.requestedLabGroupId}</td>
-                  <td>{formatTimestamp(request.requestedAt)}</td>
+                  <td>{formatTimestamp(request.requestedAt, locale)}</td>
                   <td>
                     <div style={{ display: "flex", gap: "0.5rem" }}>
                       <button className="table-btn edit" onClick={() => approveRequest(request.id)}>
-                        Approve
+                        {t("Approve")}
                       </button>
                       <button
                         className="table-btn delete"
                         onClick={() => rejectRequest(request.id)}
                       >
-                        Reject
+                        {t("Reject")}
                       </button>
                     </div>
                   </td>
@@ -282,26 +285,26 @@ function TeacherRequestQueue({
       <div className="student-card" style={{ marginTop: "1.5rem" }}>
         <div className="placement-card-header">
           <h2 className="student-card-title" style={{ marginBottom: 0 }}>
-            Recent Decisions
+            {t("Recent Decisions")}
           </h2>
-          <span className="placement-chip">{recentDecisionRows.length} decided</span>
+          <span className="placement-chip">{t("{0} decided", recentDecisionRows.length)}</span>
         </div>
 
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Student</th>
-              <th>Offering</th>
-              <th>Status</th>
-              <th>Requested Lab</th>
-              <th>Decided At</th>
+              <th>{t("Student")}</th>
+              <th>{t("Offering")}</th>
+              <th>{t("Status")}</th>
+              <th>{t("Requested Lab")}</th>
+              <th>{t("Decided At")}</th>
             </tr>
           </thead>
           <tbody>
             {recentDecisionRows.length === 0 ? (
               <tr>
                 <td colSpan="5" style={{ textAlign: "center" }}>
-                  No decisions yet.
+                  {t("No decisions yet.")}
                 </td>
               </tr>
             ) : (
@@ -311,14 +314,14 @@ function TeacherRequestQueue({
                   <td>
                     {enrollmentRow.subject.name} ({enrollmentRow.academicGroup.code})
                     <div className="placement-meta">
-                      {enrollmentRow.offering.academicYear} · {enrollmentRow.offering.semester}
+                      {enrollmentRow.offering.academicYear} · {t(enrollmentRow.offering.semester)}
                     </div>
                   </td>
                   <td>
-                    <span className={getStatusBadgeClass(request.status)}>{request.status}</span>
+                    <span className={getStatusBadgeClass(request.status)}>{t(request.status)}</span>
                   </td>
                   <td>{request.requestedLabGroupId}</td>
-                  <td>{request.decidedAt ? formatTimestamp(request.decidedAt) : "-"}</td>
+                  <td>{request.decidedAt ? formatTimestamp(request.decidedAt, locale) : "-"}</td>
                 </tr>
               ))
             )}

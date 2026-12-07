@@ -168,9 +168,9 @@ async function savePasswordResetCode(connection, accountId) {
   return code;
 }
 
-async function deliverCode(email, code, response) {
+async function deliverCode(email, code, language, response) {
   try {
-    await sendVerificationCode(email, code);
+    await sendVerificationCode(email, code, language);
     return response.json({ message: "We sent a 6-digit verification code to your email." });
   } catch (error) {
     console.error("Verification email delivery failed:", error.message);
@@ -181,9 +181,9 @@ async function deliverCode(email, code, response) {
   }
 }
 
-async function deliverPasswordResetCode(email, code, response) {
+async function deliverPasswordResetCode(email, code, language, response) {
   try {
-    await sendPasswordResetCode(email, code);
+    await sendPasswordResetCode(email, code, language);
     return response.json({ message: "If an account exists for that email, a reset code has been sent." });
   } catch (error) {
     console.error("Password reset email delivery failed:", error.message);
@@ -271,7 +271,7 @@ app.post("/api/auth/register", checkOrigin, registrationLimiter, async (request,
     connection.release();
   }
 
-  return deliverCode(email, code, response);
+  return deliverCode(email, code, request.body.language, response);
 });
 
 app.post("/api/auth/resend-verification", checkOrigin, verificationLimiter, async (request, response) => {
@@ -304,7 +304,7 @@ app.post("/api/auth/resend-verification", checkOrigin, verificationLimiter, asyn
   if (!accountId) {
     return response.json({ message: "If the account needs verification, a new code will be sent." });
   }
-  return deliverCode(email, code, response);
+  return deliverCode(email, code, request.body.language, response);
 });
 
 app.post("/api/auth/verify-email", checkOrigin, verificationLimiter, async (request, response) => {
@@ -388,7 +388,7 @@ app.post("/api/auth/password-reset/request", checkOrigin, verificationLimiter, a
   if (!accountId) {
     return response.json({ message: "If an account exists for that email, a reset code has been sent." });
   }
-  return deliverPasswordResetCode(email, code, response);
+  return deliverPasswordResetCode(email, code, request.body.language, response);
 });
 
 app.post("/api/auth/password-reset/confirm", checkOrigin, verificationLimiter, async (request, response) => {

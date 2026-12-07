@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import AdminSidebar from "./AdminSidebar.jsx";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function AssignSubjects() {
+  const { t } = usePreferences();
   const {
     academicGroups,
     createOffering,
@@ -71,12 +73,12 @@ export default function AssignSubjects() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Course Offerings</h1>
+        <h1 className="page-title">{t("Course Offerings")}</h1>
 
         <div className="card" style={{ marginBottom: "1.5rem" }}>
           <div className="placement-card-header">
             <div>
-              <h3 style={{ marginBottom: "0.35rem" }}>Create offering</h3>
+              <h3 style={{ marginBottom: "0.35rem" }}>{t("Create offering")}</h3>
             </div>
           </div>
 
@@ -86,7 +88,7 @@ export default function AssignSubjects() {
               value={selectedSubject}
               onChange={(event) => setSelectedSubject(event.target.value)}
             >
-              <option value="">Select subject</option>
+              <option value="">{t("Select subject")}</option>
               {subjectCatalog.map((subject) => (
                 <option key={subject.id} value={subject.id}>
                   {subject.code} - {subject.name}
@@ -99,7 +101,7 @@ export default function AssignSubjects() {
               value={selectedGroup}
               onChange={(event) => setSelectedGroup(event.target.value)}
             >
-              <option value="">Select academic group</option>
+              <option value="">{t("Select academic group")}</option>
               {academicGroups.map((group) => (
                 <option key={group.id} value={group.id}>
                   {group.code}
@@ -111,7 +113,7 @@ export default function AssignSubjects() {
               className="form-input"
               value={academicYear}
               onChange={(event) => setAcademicYear(event.target.value)}
-              placeholder="Academic year"
+              placeholder={t("Academic year")}
             />
 
             <select
@@ -119,8 +121,8 @@ export default function AssignSubjects() {
               value={semester}
               onChange={(event) => setSemester(event.target.value)}
             >
-              <option value="Fall">Fall</option>
-              <option value="Spring">Spring</option>
+              <option value="Fall">{t("Fall")}</option>
+              <option value="Spring">{t("Spring")}</option>
             </select>
 
             <button
@@ -128,13 +130,13 @@ export default function AssignSubjects() {
               disabled={!selectedGroup || !selectedSubject || !academicYear || !semester}
               onClick={addOffering}
             >
-              Create Offering
+              {t("Create Offering")}
             </button>
           </div>
 
           {formMessage && (
             <p className="student-helper-text" style={{ marginBottom: 0 }}>
-              {formMessage}
+              {t(formMessage)}
             </p>
           )}
         </div>
@@ -143,14 +145,14 @@ export default function AssignSubjects() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Offering</th>
-                <th>Group</th>
-                <th>Auto Labs</th>
-                <th>Students</th>
-                <th>Teacher Coverage</th>
-                <th>Exceptions</th>
-                <th>Pending Requests</th>
-                <th>Status</th>
+                <th>{t("Offering")}</th>
+                <th>{t("Group")}</th>
+                <th>{t("Auto Labs")}</th>
+                <th>{t("Students")}</th>
+                <th>{t("Teacher Coverage")}</th>
+                <th>{t("Exceptions")}</th>
+                <th>{t("Pending Requests")}</th>
+                <th>{t("Status")}</th>
               </tr>
             </thead>
 
@@ -160,7 +162,7 @@ export default function AssignSubjects() {
                   <td>
                     {row.subject.name}
                     <div className="placement-meta">
-                      {row.offering.academicYear} • {row.offering.semester}
+                      {row.offering.academicYear} • {t(row.offering.semester)}
                     </div>
                   </td>
                   <td>{row.academicGroup.code}</td>
@@ -178,7 +180,7 @@ export default function AssignSubjects() {
                       }
                       onClick={() => toggleOfferingActive(row.offering.id)}
                     >
-                      {row.offering.isActive ? "Active" : "Inactive"}
+                      {row.offering.isActive ? t("Active") : t("Inactive")}
                     </button>
                   </td>
                 </tr>
@@ -187,7 +189,7 @@ export default function AssignSubjects() {
               {offeringRows.length === 0 && (
                 <tr>
                   <td colSpan="8" style={{ textAlign: "center" }}>
-                    No offerings found.
+                    {t("No offerings found.")}
                   </td>
                 </tr>
               )}

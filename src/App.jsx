@@ -16,24 +16,26 @@ import ManageAccounts from "./pages/admin/ManageAccounts.jsx";
 // Teacher & Student dashboards
 import TeacherDashboard from "./pages/teacher/TeacherDashboard.jsx";
 import StudentDashboard from "./pages/student/StudentDashboard.jsx";
+import { usePreferences } from "./i18n/preferences.js";
 
 function RequireRole({ role, children }) {
+  const { t } = usePreferences();
   const { user, loading } = useAuth();
-  if (loading) return <p className="auth-info">Loading account...</p>;
+  if (loading) return <p className="auth-info">{t("Loading account...")}</p>;
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== role) return <Navigate to={`/${user.role}`} replace />;
   return children;
 }
 
 export default function App() {
+  const { t } = usePreferences();
   const { user } = useAuth();
   const location = useLocation();
 
   return (
-    <LabChangeProvider>
-      <div className={`app-root${user ? ` app-root-${user.role}` : ""}`}>
-        <Header />
-
+    <div className={`app-root${user ? ` app-root-${user.role}` : ""}`}>
+      <Header />
+      <LabChangeProvider>
         <Routes>
           <Route path="/" element={<Navigate to="/login" />} />
 
@@ -66,9 +68,9 @@ export default function App() {
           <Route path="/admin/students" element={<Navigate to="/admin/academic-structure" replace />} />
           <Route path="/admin/teachers" element={<Navigate to="/admin/teacher-coverage" replace />} />
           {/* Fallback */}
-          <Route path="*" element={<h2>Not Found</h2>} />
+          <Route path="*" element={<h2>{t("Not Found")}</h2>} />
         </Routes>
-      </div>
-    </LabChangeProvider>
+      </LabChangeProvider>
+    </div>
   );
 }

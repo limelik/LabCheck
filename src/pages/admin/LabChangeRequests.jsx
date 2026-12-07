@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import AdminSidebar from "./AdminSidebar.jsx";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
 const FILTERS = ["ALL", "PENDING", "APPROVED", "REJECTED"];
 
-function formatTimestamp(value) {
-  return new Intl.DateTimeFormat("en-GB", {
+function formatTimestamp(value, locale) {
+  return new Intl.DateTimeFormat(locale, {
     year: "numeric",
     month: "short",
     day: "2-digit",
@@ -21,6 +22,7 @@ function getStatusBadgeClass(status) {
 }
 
 export default function LabChangeRequests() {
+  const { locale, t } = usePreferences();
   const [filter, setFilter] = useState("ALL");
   const {
     getEnrichedEnrollmentById,
@@ -53,7 +55,7 @@ export default function LabChangeRequests() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Lab Change Requests</h1>
+        <h1 className="page-title">{t("Lab Change Requests")}</h1>
 
         <div className="filter-row" style={{ marginBottom: "1rem" }}>
           {FILTERS.map((option) => (
@@ -64,7 +66,7 @@ export default function LabChangeRequests() {
               }
               onClick={() => setFilter(option)}
             >
-              {option}
+              {t(option)}
             </button>
           ))}
         </div>
@@ -73,13 +75,13 @@ export default function LabChangeRequests() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Student</th>
-                <th>Subject Offering</th>
-                <th>Current Lab Group</th>
-                <th>Requested Lab Group</th>
-                <th>Status</th>
-                <th>Requested Time</th>
-                <th>Teacher</th>
+                <th>{t("Student")}</th>
+                <th>{t("Subject Offering")}</th>
+                <th>{t("Current Lab Group")}</th>
+                <th>{t("Requested Lab Group")}</th>
+                <th>{t("Status")}</th>
+                <th>{t("Requested Time")}</th>
+                <th>{t("Teacher")}</th>
               </tr>
             </thead>
 
@@ -87,7 +89,7 @@ export default function LabChangeRequests() {
               {filteredRows.length === 0 ? (
                 <tr>
                   <td colSpan="7" style={{ textAlign: "center" }}>
-                    No requests for this filter.
+                    {t("No requests for this filter.")}
                   </td>
                 </tr>
               ) : (
@@ -100,13 +102,13 @@ export default function LabChangeRequests() {
                     <td>{request.currentLabGroupId}</td>
                     <td>{request.requestedLabGroupId}</td>
                     <td>
-                      <span className={getStatusBadgeClass(request.status)}>{request.status}</span>
+                      <span className={getStatusBadgeClass(request.status)}>{t(request.status)}</span>
                     </td>
-                    <td>{formatTimestamp(request.requestedAt)}</td>
+                    <td>{formatTimestamp(request.requestedAt, locale)}</td>
                     <td>
                       {request.decidedByTeacherId
                         ? `${teachersById[request.decidedByTeacherId].firstName} ${teachersById[request.decidedByTeacherId].lastName}`
-                        : "Awaiting teacher"}
+                        : t("Awaiting teacher")}
                     </td>
                   </tr>
                 ))

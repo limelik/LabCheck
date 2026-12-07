@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import AdminSidebar from "./AdminSidebar.jsx";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
 function countByLabGroup(enrichedEnrollments) {
   return enrichedEnrollments.reduce((counts, item) => {
@@ -10,6 +11,7 @@ function countByLabGroup(enrichedEnrollments) {
 }
 
 export default function StudentPlacement() {
+  const { t } = usePreferences();
   const {
     academicGroupsById,
     enrollments,
@@ -51,10 +53,10 @@ export default function StudentPlacement() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Student Placement</h1>
+        <h1 className="page-title">{t("Student Placement")}</h1>
 
         <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <h3>System-driven placement</h3>
+          <h3>{t("System-driven placement")}</h3>
           <p className="student-helper-text" style={{ margin: 0 }}>
             Students auto-assign by academic group, surname order, then round-robin across lab
             groups. Manual per-student placement removed. Source of truth stays in
@@ -71,12 +73,10 @@ export default function StudentPlacement() {
                     {card.subject.name}
                   </h2>
                   <div className="placement-meta">
-                    {card.academicGroup.code} • {card.offering.academicYear} • {card.offering.semester}
+                    {card.academicGroup.code} • {card.offering.academicYear} • {t(card.offering.semester)}
                   </div>
                 </div>
-                <span className="placement-chip">
-                  {card.offeringEnrollments.length} students
-                </span>
+                <span className="placement-chip">{t("{0} students", card.offeringEnrollments.length)}</span>
               </div>
 
               <div className="placement-distribution">
@@ -91,10 +91,8 @@ export default function StudentPlacement() {
               </div>
 
               <div className="placement-summary-row">
-                <span className="status-badge status-badge-neutral">Auto baseline locked</span>
-                <span className="placement-meta">
-                  Exceptions: {card.exceptionCount}
-                </span>
+                <span className="status-badge status-badge-neutral">{t("Auto baseline locked")}</span>
+                <span className="placement-meta">{t("Exceptions: {0}", card.exceptionCount)}</span>
               </div>
             </section>
           ))}
@@ -103,22 +101,22 @@ export default function StudentPlacement() {
         <div className="card" style={{ marginTop: "1.5rem" }}>
           <div className="placement-card-header">
             <div>
-              <h3 style={{ marginBottom: "0.35rem" }}>Exceptions only</h3>
+              <h3 style={{ marginBottom: "0.35rem" }}>{t("Exceptions only")}</h3>
               <div className="placement-meta">
-                Only approved changes appear here. Pending requests keep current placement unchanged.
+                {t("Only approved changes appear here. Pending requests keep current placement unchanged.")}
               </div>
             </div>
-            <span className="placement-chip">{exceptionRows.length} exceptions</span>
+            <span className="placement-chip">{t("{0} exceptions", exceptionRows.length)}</span>
           </div>
 
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Student</th>
-                <th>Subject Offering</th>
-                <th>Default Lab</th>
-                <th>Current Lab</th>
-                <th>State</th>
+                <th>{t("Student")}</th>
+                <th>{t("Subject Offering")}</th>
+                <th>{t("Default Lab")}</th>
+                <th>{t("Current Lab")}</th>
+                <th>{t("State")}</th>
               </tr>
             </thead>
 
@@ -126,7 +124,7 @@ export default function StudentPlacement() {
               {exceptionRows.length === 0 ? (
                 <tr>
                   <td colSpan="5" style={{ textAlign: "center" }}>
-                    No approved exceptions yet.
+                    {t("No approved exceptions yet.")}
                   </td>
                 </tr>
               ) : (
@@ -139,7 +137,7 @@ export default function StudentPlacement() {
                     <td>{row.defaultLabGroup.code}</td>
                     <td>{row.currentLabGroup.code}</td>
                     <td>
-                      <span className="status-badge status-badge-approved">Approved override</span>
+                      <span className="status-badge status-badge-approved">{t("Approved override")}</span>
                     </td>
                   </tr>
                 ))

@@ -73,10 +73,11 @@ export function getLabNumber(lab) {
   return match ? Number(match[1]) : null;
 }
 
-export function getLabTitle(lab) {
+export function getLabTitle(lab, t) {
   const number = getLabNumber(lab);
   if (number === null) return lab.title;
   const title = getEditableLabTitle(lab);
+  if (t) return title ? t("Lab {0}: {1}", number, title) : t("Lab {0}", number);
   return title ? `Lab ${number}: ${title}` : `Lab ${number}`;
 }
 

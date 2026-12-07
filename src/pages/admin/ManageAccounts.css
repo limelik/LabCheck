@@ -3,8 +3,8 @@
 .account-summary { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .account-identity { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
 .account-identity h3 { margin: 0 0 0.35rem; }
-.account-details { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; }
+.account-details { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .account-facts { display: flex; gap: 1rem 2rem; flex-wrap: wrap; }
-.account-facts dt { font-size: 0.85rem; color: #64748b; }
+.account-facts dt { font-size: 0.85rem; color: var(--text-muted); }
 .account-facts dd { margin: 0.3rem 0 0; }
 .account-filter-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; }

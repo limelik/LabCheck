@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { apiRequest } from "../lib/api.js";
+import { usePreferences } from "../i18n/preferences.js";
 
 export default function LoginPage() {
+  const { t } = usePreferences();
   const { login } = useAuth();
 
   const [role, setRole] = useState("student");
@@ -31,9 +34,9 @@ export default function LoginPage() {
           </div>
 
           <div className="auth-card-intro">
-            <p className="auth-card-kicker">Welcome back</p>
-            <h2 className="auth-title">Sign in</h2>
-            <p className="auth-card-description">Choose your account type to continue.</p>
+            <p className="auth-card-kicker">{t("Welcome back")}</p>
+            <h2 className="auth-title">{t("Sign in")}</h2>
+            <p className="auth-card-description">{t("Choose your account type to continue.")}</p>
           </div>
 
           {/* Toggle Teacher / Student */}
@@ -42,23 +45,23 @@ export default function LoginPage() {
               className={`auth-toggle-btn ${role === "teacher" ? "active" : ""}`}
               onClick={() => setRole("teacher")}
             >
-              Teacher
+              {t("Teacher")}
             </button>
 
             <button
               className={`auth-toggle-btn ${role === "student" ? "active" : ""}`}
               onClick={() => setRole("student")}
             >
-              Student
+              {t("Student")}
             </button>
           </div>
 
-          {error && <div className="auth-error">{error}</div>}
+          {error && <div className="auth-error">{t(error)}</div>}
 
           {/* LOGIN FORM */}
           <form className="auth-form" onSubmit={handleLogin}>
             <label className="auth-label">
-              Email
+              {t("Email")}
               <input
                 className="auth-input"
                 type="email"
@@ -69,7 +72,7 @@ export default function LoginPage() {
             </label>
 
             <label className="auth-label">
-              Password
+              {t("Password")}
               <input
                 className="auth-input"
                 type="password"
@@ -86,21 +89,21 @@ export default function LoginPage() {
                 className="auth-forgot-link"
                 onClick={() => setShowResetModal(true)}
               >
-                Forgot password?
+                {t("Forgot password?")}
               </button>
             </div>
 
             <button type="submit" className="auth-primary-btn">
-              Log In
+              {t("Log In")}
             </button>
           </form>
 
           {/* SIGN UP */}
           <div className="auth-footer-row">
-            <span>Don't have an account?</span>
-            <a href="/signup" className="auth-link">
-              Sign Up
-            </a>
+            <span>{t("Don't have an account?")}</span>
+            <Link to="/signup" className="auth-link">
+              {t("Sign Up")}
+            </Link>
           </div>
 
           <div className="auth-divider"></div>
@@ -110,7 +113,7 @@ export default function LoginPage() {
             className="auth-secondary-btn"
             onClick={() => setShowAdminModal(true)}
           >
-            Log in as Administrator
+            {t("Log in as Administrator")}
           </button>
         </div>
       </div>
@@ -120,9 +123,10 @@ export default function LoginPage() {
         <div className="modal-backdrop">
           <div className="modal-card">
             <div className="modal-header">
-              <h3>Administrator Login</h3>
+              <h3>{t("Administrator Login")}</h3>
               <button
                 className="modal-close"
+                aria-label={t("Close")}
                 onClick={() => setShowAdminModal(false)}
               >
                 ×
@@ -139,9 +143,10 @@ export default function LoginPage() {
         <div className="modal-backdrop">
           <div className="modal-card">
             <div className="modal-header">
-              <h3>Reset Password</h3>
+              <h3>{t("Reset Password")}</h3>
               <button
                 className="modal-close"
+                aria-label={t("Close")}
                 onClick={() => setShowResetModal(false)}
               >
                 ×
@@ -158,6 +163,7 @@ export default function LoginPage() {
 
 /* --- ADMIN LOGIN FORM --- */
 function AdminLoginForm({ close }) {
+  const { t } = usePreferences();
   const { login } = useAuth();
   const [password, setPassword] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
@@ -176,33 +182,34 @@ function AdminLoginForm({ close }) {
 
   return (
     <form className="auth-form" onSubmit={submit}>
-      {error && <div className="auth-error">{error}</div>}
+      {error && <div className="auth-error">{t(error)}</div>}
 
       <label className="auth-label">
-        Admin Email
+        {t("Admin Email")}
         <input className="auth-input" type="email" value={adminEmail} required
           onChange={(event) => setAdminEmail(event.target.value)} />
       </label>
 
       <label className="auth-label">
-        Password
+        {t("Password")}
         <input
           className="auth-input"
           type="password"
-          placeholder="Admin password"
+          placeholder={t("Admin password")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
 
       <button className="auth-primary-btn" type="submit">
-        Log In as Admin
+        {t("Log In as Admin")}
       </button>
     </form>
   );
 }
 
 function ResetPasswordForm({ close }) {
+  const { language, t } = usePreferences();
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -217,7 +224,7 @@ function ResetPasswordForm({ close }) {
     try {
       await apiRequest("/api/auth/password-reset/request", {
         method: "POST",
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, language }),
       });
       setStep(2);
     } catch (requestError) {
@@ -236,7 +243,7 @@ function ResetPasswordForm({ close }) {
         method: "POST",
         body: JSON.stringify({ email, code, password: newPassword }),
       });
-      alert(result.message);
+      alert(t(result.message));
       close(false);
     } catch (requestError) {
       setError(requestError.message || "Could not reset the password.");
@@ -250,11 +257,11 @@ function ResetPasswordForm({ close }) {
       className="auth-form"
       onSubmit={step === 1 ? sendCode : resetPassword}
     >
-      {error && <div className="auth-error" role="alert">{error}</div>}
+      {error && <div className="auth-error" role="alert">{t(error)}</div>}
       {step === 1 && (
         <>
           <label className="auth-label">
-            Email
+            {t("Email")}
             <input
               className="auth-input"
               type="email"
@@ -266,7 +273,7 @@ function ResetPasswordForm({ close }) {
           </label>
 
           <button className="auth-primary-btn" type="submit" disabled={submitting}>
-            Send Reset Code
+            {t("Send Reset Code")}
           </button>
         </>
       )}
@@ -274,10 +281,10 @@ function ResetPasswordForm({ close }) {
       {step === 2 && (
         <>
           <label className="auth-label">
-            Reset Code
+            {t("Reset Code")}
             <input
               className="auth-input"
-              placeholder="Enter code"
+              placeholder={t("Enter code")}
               value={code}
               inputMode="numeric"
               maxLength={6}
@@ -287,11 +294,11 @@ function ResetPasswordForm({ close }) {
           </label>
 
           <label className="auth-label">
-            New Password
+            {t("New Password")}
             <input
               className="auth-input"
               type="password"
-              placeholder="New password"
+              placeholder={t("New password")}
               value={newPassword}
               minLength={10}
               maxLength={72}
@@ -301,11 +308,11 @@ function ResetPasswordForm({ close }) {
           </label>
 
           <button className="auth-primary-btn" type="submit" disabled={submitting}>
-            Reset Password
+            {t("Reset Password")}
           </button>
           <button className="auth-forgot-link" type="button" disabled={submitting}
             onClick={sendCode}>
-            Send a new code
+            {t("Send a new code")}
           </button>
         </>
       )}

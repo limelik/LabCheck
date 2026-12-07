@@ -1,5 +1,6 @@
 import { useState } from "react";
 import AdminSidebar from "./AdminSidebar";
+import { usePreferences } from "../../i18n/preferences.js";
 
 // Example departments
 const initialDepartments = [
@@ -15,6 +16,7 @@ const initialTeachers = [
 ];
 
 export default function ManageTeachers() {
+  const { t } = usePreferences();
   const [departments] = useState(initialDepartments);
   const [teachers, setTeachers] = useState(initialTeachers);
 
@@ -68,16 +70,16 @@ export default function ManageTeachers() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Manage Teachers</h1>
+        <h1 className="page-title">{t("Manage Teachers")}</h1>
 
         {/* ADD TEACHER FORM */}
         <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <h3>Add New Teacher</h3>
+          <h3>{t("Add New Teacher")}</h3>
 
           <div style={{ display: "flex", gap: "1rem", marginTop: "0.75rem" }}>
             <input
               type="text"
-              placeholder="Full Name"
+              placeholder={t("Full Name")}
               className="form-input"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -85,7 +87,7 @@ export default function ManageTeachers() {
 
             <input
               type="email"
-              placeholder="Email"
+              placeholder={t("Email")}
               className="form-input"
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
@@ -96,7 +98,7 @@ export default function ManageTeachers() {
               value={newDept}
               onChange={(e) => setNewDept(e.target.value)}
             >
-              <option value="">Department</option>
+              <option value="">{t("Department")}</option>
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -105,7 +107,7 @@ export default function ManageTeachers() {
             </select>
 
             <button className="primary-button" onClick={addTeacher}>
-              Add
+              {t("Add")}
             </button>
           </div>
         </div>
@@ -115,26 +117,26 @@ export default function ManageTeachers() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Department</th>
-                <th>Status</th>
-                <th style={{ width: "180px" }}>Actions</th>
+                <th>{t("Name")}</th>
+                <th>{t("Email")}</th>
+                <th>{t("Department")}</th>
+                <th>{t("Status")}</th>
+                <th style={{ width: "180px" }}>{t("Actions")}</th>
               </tr>
             </thead>
 
             <tbody>
-              {teachers.map((t) => (
-                <tr key={t.id}>
-                  <td>{t.name}</td>
-                  <td>{t.email}</td>
+              {teachers.map((teacher) => (
+                <tr key={teacher.id}>
+                  <td>{teacher.name}</td>
+                  <td>{teacher.email}</td>
 
                   {/* CHANGE DEPARTMENT */}
                   <td>
                     <select
                       className="form-input"
-                      value={t.departmentId}
-                      onChange={(e) => changeDepartment(t.id, e.target.value)}
+                      value={teacher.departmentId}
+                      onChange={(e) => changeDepartment(teacher.id, e.target.value)}
                     >
                       {departments.map((d) => (
                         <option key={d.id} value={d.id}>
@@ -147,20 +149,20 @@ export default function ManageTeachers() {
                   {/* STATUS */}
                   <td>
                     <span
-                      className={t.status === "active" ? "status-active" : "status-inactive"}
+                      className={teacher.status === "active" ? "status-active" : "status-inactive"}
                     >
-                      {t.status}
+                      {t(teacher.status)}
                     </span>
                   </td>
 
                   <td>
                     <div style={{ display: "flex", gap: "0.5rem" }}>
-                      <button className="table-btn edit" onClick={() => toggleStatus(t.id)}>
-                        {t.status === "active" ? "Deactivate" : "Activate"}
+                      <button className="table-btn edit" onClick={() => toggleStatus(teacher.id)}>
+                        {teacher.status === "active" ? t("Deactivate") : t("Activate")}
                       </button>
 
-                      <button className="table-btn delete" onClick={() => deleteTeacher(t.id)}>
-                        Delete
+                      <button className="table-btn delete" onClick={() => deleteTeacher(teacher.id)}>
+                        {t("Delete")}
                       </button>
                     </div>
                   </td>
@@ -170,7 +172,7 @@ export default function ManageTeachers() {
               {teachers.length === 0 && (
                 <tr>
                   <td colSpan="5" style={{ textAlign: "center" }}>
-                    No teachers found
+                    {t("No teachers found")}
                   </td>
                 </tr>
               )}

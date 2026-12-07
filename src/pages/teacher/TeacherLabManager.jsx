@@ -12,8 +12,10 @@ import {
 import { useLabChange } from "../../context/LabChangeContext.jsx";
 import MidtermControls from "./MidtermControls.jsx";
 import "./TeacherLabManager.css";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function TeacherLabManager({ offeringId, groupId, onNavigateToMissing, progressTarget }) {
+  const { t } = usePreferences();
   const assignmentsRef = useRef(null);
   useEffect(() => {
     if (progressTarget?.field === "labs") {
@@ -57,11 +59,11 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
   const openCreateDialog = () => {
     if (readOnly) return;
     if (labList.length >= MAX_LABS) {
-      alert("Maximum of 14 labs reached.");
+      alert(t("Maximum of 14 labs reached."));
       return;
     }
     if (remainingPoints <= 0) {
-      alert("This midterm already has 16 lab points.");
+      alert(t("This midterm already has 16 lab points."));
       return;
     }
     setNewTitle("");
@@ -104,7 +106,7 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
     for (const file of files) {
       const uploadResult = await uploadLabAttachment(result.id, file);
       if (!uploadResult.ok) {
-        alert(`Lab created, but ${file.name} could not be uploaded: ${uploadResult.message}`);
+        alert(t("Lab created, but {0} could not be uploaded: {1}", file.name, t(uploadResult.message)));
         break;
       }
     }
@@ -114,12 +116,12 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
     if (readOnly) return;
     if (!updatedLab.title.trim() || !Number.isInteger(updatedLab.difficulty) ||
         updatedLab.difficulty < 1 || updatedLab.difficulty > MAX_LAB_DIFFICULTY) {
-      alert("Enter a lab title and a difficulty from 1 to 5.");
+      alert(t("Enter a lab title and a difficulty from 1 to 5."));
       return;
     }
     const maxPoints = getMidtermLabPoints(labList.filter((lab) => lab.id !== id), activeMidterm);
     if (maxPoints + Number(updatedLab.difficulty) > MIDTERM_LAB_POINTS) {
-      alert("Labs in one midterm can total at most 16 points.");
+      alert(t("Labs in one midterm can total at most 16 points."));
       return;
     }
     const result = await saveLabRequest(id, {
@@ -128,7 +130,7 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
       difficulty: updatedLab.difficulty,
     });
     if (!result.ok) {
-      alert(result.message);
+      alert(t(result.message));
       return;
     }
     setEditingLabId(null);
@@ -137,7 +139,7 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
   const deleteLab = async (id) => {
     if (readOnly) return;
     const result = await deleteLabRequest(id);
-    if (!result.ok) alert(result.message);
+    if (!result.ok) alert(t(result.message));
   };
 
   const addFiles = async (id, files) => {
@@ -145,7 +147,7 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
     for (const file of files) {
       const result = await uploadLabAttachment(id, file);
       if (!result.ok) {
-        alert(`Could not upload ${file.name}: ${result.message}`);
+        alert(t("Could not upload {0}: {1}", file.name, t(result.message)));
         return;
       }
     }
@@ -156,21 +158,21 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
     const file = labList.find((lab) => lab.id === id)?.attachments?.[fileIndex];
     if (!file) return;
     const result = await deleteLabAttachment(id, file.id);
-    if (!result.ok) alert(result.message);
+    if (!result.ok) alert(t(result.message));
   };
 
   return (
     <div className="lab-manager">
       <div className="lab-header" ref={assignmentsRef} tabIndex={-1}>
-        <h2>Labs for {groupId} — midterm {activeMidterm}</h2>
+        <h2>{t("Labs for {0} — midterm {1}", groupId, activeMidterm)}</h2>
         <button className="add-lab-btn" onClick={openCreateDialog}
           disabled={readOnly || labList.length >= MAX_LABS || remainingPoints <= 0}>
-          + Add Lab
+          {t("+ Add Lab")}
         </button>
       </div>
       <MidtermControls offeringId={offeringId} onNavigateToMissing={onNavigateToMissing} />
 
-      {readOnly && <p className="placement-meta">Lab assignments are read-only because a lab group has finished this midterm. Each teacher can still complete grading for their unfinished groups.</p>}
+      {readOnly && <p className="placement-meta">{t("Lab assignments are read-only because a lab group has finished this midterm. Each teacher can still complete grading for their unfinished groups.")}</p>}
       <div className="lab-list">
         {visibleLabs.map((lab) => (
           <LabCard
@@ -198,25 +200,25 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
           <section className="lab-dialog" role="dialog" aria-modal="true" aria-labelledby="create-lab-heading">
             <div className="lab-dialog-heading">
               <div>
-                <h2 id="create-lab-heading">Create Lab {nextLabNumber}</h2>
-                <p>Midterm {activeMidterm} · {remainingPoints} points remaining</p>
+                <h2 id="create-lab-heading">{t("Create Lab {0}", nextLabNumber)}</h2>
+                <p>{t("Midterm {0} · {1} points remaining", activeMidterm, remainingPoints)}</p>
               </div>
-              <button type="button" className="lab-dialog-close" aria-label="Close dialog"
+              <button type="button" className="lab-dialog-close" aria-label={t("Close dialog")}
                 onClick={() => setIsCreateOpen(false)}>×</button>
             </div>
             <form onSubmit={createLab}>
               <label className="lab-field">
-                Lab {nextLabNumber} title
+                {t("Lab {0} title", nextLabNumber)}
                 <input className="lab-input" value={newTitle} autoFocus required
                   onChange={(event) => setNewTitle(event.target.value)} />
               </label>
               <label className="lab-field">
-                Description
+                {t("Description")}
                 <textarea className="lab-textarea" value={newDescription}
                   onChange={(event) => setNewDescription(event.target.value)} />
               </label>
               <label className="lab-field">
-                Difficulty / maximum points (1–{maxNewDifficulty})
+                {t("Difficulty / maximum points (1–{0})", maxNewDifficulty)}
                 <select className="lab-input"
                   value={newDifficulty} required
                   onChange={(event) => setNewDifficulty(Number(event.target.value))}>
@@ -226,7 +228,7 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
                 </select>
               </label>
               <label className="lab-field">
-                Attach files
+                {t("Attach files")}
                 <input className="lab-input" type="file" multiple
                   onChange={(event) => {
                     const files = Array.from(event.target.files ?? []);
@@ -239,17 +241,17 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
                   {newFiles.map((file, index) => (
                     <li key={`${file.name}-${index}`}>
                       <span>{file.name}</span>
-                      <button type="button" aria-label={`Remove ${file.name}`}
+                      <button type="button" aria-label={t("Remove {0}", file.name)}
                         onClick={() => setNewFiles((current) => current.filter((_, i) => i !== index))}>×</button>
                     </li>
                   ))}
                 </ul>
               )}
-              <p className="lab-file-note">Each file must be 10 MB or smaller.</p>
-              {createError && <p className="lab-form-error" role="alert">{createError}</p>}
+              <p className="lab-file-note">{t("Each file must be 10 MB or smaller.")}</p>
+              {createError && <p className="lab-form-error" role="alert">{t(createError)}</p>}
               <div className="lab-dialog-actions">
-                <button type="button" className="cancel-btn" onClick={() => setIsCreateOpen(false)}>Cancel</button>
-                <button type="submit" className="save-btn">Create Lab {nextLabNumber}</button>
+                <button type="button" className="cancel-btn" onClick={() => setIsCreateOpen(false)}>{t("Cancel")}</button>
+                <button type="submit" className="save-btn">{t("Create Lab {0}", nextLabNumber)}</button>
               </div>
             </form>
           </section>
@@ -260,6 +262,7 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
 }
 
 function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFiles, onRemoveFile, maxDifficulty, readOnly }) {
+  const { t } = usePreferences();
   const [tempTitle, setTempTitle] = useState(getEditableLabTitle(lab));
   const [tempDesc, setTempDesc] = useState(lab.description);
   const [tempDifficulty, setTempDifficulty] = useState(lab.difficulty ?? 3);
@@ -271,19 +274,17 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
         <>
           <div className="lab-info">
             <h3 className="lab-title">
-              {getLabTitle(lab)}{" "}
-              <span style={{ fontWeight: 500, opacity: 0.75 }}>
-                (Difficulty: {lab.difficulty ?? 3})
-              </span>
+              {getLabTitle(lab, t)}{" "}
+              <span style={{ fontWeight: 500, opacity: 0.75 }}>{t("(Difficulty: {0})", lab.difficulty ?? 3)}</span>
             </h3>
 
-            <p className="lab-desc">{lab.description || "No description."}</p>
+            <p className="lab-desc">{lab.description || t("No description.")}</p>
             {(lab.attachments ?? []).length > 0 && (
               <ul className="lab-file-list">
                 {lab.attachments.map((file, index) => (
                   <li key={`${file.name}-${index}`}>
                     <AttachmentLinks file={file} />
-                    {!readOnly && <button type="button" aria-label={`Remove ${file.name}`}
+                    {!readOnly && <button type="button" aria-label={t("Remove {0}", file.name)}
                       onClick={() => onRemoveFile(lab.id, index)}>×</button>}
                   </li>
                 ))}
@@ -291,22 +292,22 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
             )}
             {!readOnly && <>
               <input ref={fileInputRef} className="lab-hidden-input" type="file" multiple
-                aria-label={`Attach files to ${getLabTitle(lab)}`}
+                aria-label={t("Attach files to {0}", getLabTitle(lab, t))}
                 onChange={(event) => {
                   onAddFiles(lab.id, Array.from(event.target.files ?? []));
                   event.target.value = "";
                 }} />
               <button type="button" className="upload-btn" onClick={() => fileInputRef.current?.click()}>
-                Attach files
+                {t("Attach files")}
               </button>
             </>}
           </div>
 
           <div className="lab-actions">
-            <button className="icon-btn" onClick={onEdit} disabled={readOnly}>
+            <button className="icon-btn" aria-label={t("Edit")} onClick={onEdit} disabled={readOnly}>
               ✏️
             </button>
-            <button className="icon-btn delete" onClick={() => onDelete(lab.id)} disabled={readOnly}>
+            <button className="icon-btn delete" aria-label={t("Delete")} onClick={() => onDelete(lab.id)} disabled={readOnly}>
               🗑️
             </button>
           </div>
@@ -327,9 +328,7 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
             onChange={(e) => setTempDesc(e.target.value)}
           />
 
-          <label style={{ display: "block", marginTop: 8 }}>
-            Difficulty / maximum points (1–{maxDifficulty}):
-          </label>
+          <label style={{ display: "block", marginTop: 8 }}>{t("Difficulty / maximum points (1–{0}):", maxDifficulty)}</label>
           <select
             className="lab-input"
             value={tempDifficulty}
@@ -341,7 +340,7 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
           </select>
 
           <label className="lab-field">
-            Attach files
+            {t("Attach files")}
             <input type="file" multiple disabled={readOnly}
               onChange={(event) => {
                 onAddFiles(lab.id, Array.from(event.target.files ?? []));
@@ -352,7 +351,7 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
             {(lab.attachments ?? []).map((file, index) => (
               <li key={file.id}>
                 <AttachmentLinks file={file} />
-                <button type="button" disabled={readOnly} aria-label={`Remove ${file.name}`}
+                <button type="button" disabled={readOnly} aria-label={t("Remove {0}", file.name)}
                   onClick={() => onRemoveFile(lab.id, index)}>×</button>
               </li>
             ))}
@@ -369,11 +368,11 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
                 })
               }
             >
-              Save
+              {t("Save")}
             </button>
 
             <button className="cancel-btn" onClick={onCancel}>
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </div>

@@ -1,20 +1,12 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { usePreferences } from "../i18n/preferences.js";
 
 export default function Header() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { language, setLanguage, theme, setTheme, t } = usePreferences();
   const [error, setError] = useState("");
-
-  // Hide header completely if NOT logged in
-  if (!user) return null;
-
-  const goHome = () => {
-    if (user.role === "student") navigate("/student");
-    else if (user.role === "teacher") navigate("/teacher");
-    else if (user.role === "admin") navigate("/admin");
-  };
 
   const handleLogout = async () => {
     setError("");
@@ -26,17 +18,31 @@ export default function Header() {
   };
 
   return (
-    <header className={`top-bar top-bar-${user.role}`}>
-      <button className="logo" onClick={goHome} style={{ background: "none", border: "none", cursor: "pointer" }}>
-        LabCheck
-      </button>
-
-      <nav>
-        {error && <span className="auth-error" role="alert">{error}</span>}
-        <button className="logout-btn" onClick={handleLogout}>
-          Logout
-        </button>
-      </nav>
+    <header className={user ? `top-bar top-bar-${user.role}` : "top-bar top-bar-public"}>
+      {user && <Link className="logo" to={`/${user.role}`}>LabCheck</Link>}
+      <div className="header-controls">
+        <label className="preference-field">
+          <span>{t("Language")}</span>
+          <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+            <option value="en" lang="en">English</option>
+            <option value="hy" lang="hy">Հայերեն</option>
+          </select>
+        </label>
+        <label className="preference-field">
+          <span>{t("Appearance")}</span>
+          <select value={theme} onChange={(event) => setTheme(event.target.value)}>
+            <option value="system">{t("System")}</option>
+            <option value="light">{t("Light")}</option>
+            <option value="dark">{t("Dark")}</option>
+          </select>
+        </label>
+        {user && (
+          <button type="button" className="logout-btn" onClick={handleLogout}>
+            {t("Logout")}
+          </button>
+        )}
+      </div>
+      {user && error && <p className="auth-error header-error" role="alert">{t(error)}</p>}
     </header>
   );
 }

@@ -21,24 +21,51 @@ function createTransporter() {
   return transporter;
 }
 
-export async function sendVerificationCode(email, code) {
+const messages = {
+  en: {
+    verification: {
+      subject: "Your LabCheck verification code",
+      prompt: "Your LabCheck email verification code is",
+    },
+    reset: {
+      subject: "Your LabCheck password reset code",
+      prompt: "Your LabCheck password reset code is",
+    },
+    expiry: "This code expires in 15 minutes. If you did not request it, you can ignore this email.",
+    text: (prompt, code) => `${prompt} ${code}. It expires in 15 minutes.`,
+  },
+  hy: {
+    verification: {
+      subject: "LabCheck-ի հաստատման կոդը",
+      prompt: "LabCheck-ի ձեր էլ․ փոստի հաստատման կոդը՝",
+    },
+    reset: {
+      subject: "LabCheck-ի գաղտնաբառի վերականգնման կոդը",
+      prompt: "LabCheck-ի ձեր գաղտնաբառի վերականգնման կոդը՝",
+    },
+    expiry: "Կոդը վավեր է 15 րոպե։ Եթե այն չեք խնդրել, կարող եք անտեսել այս նամակը։",
+    text: (prompt, code) => `${prompt} ${code}։ Կոդը վավեր է 15 րոպե։`,
+  },
+};
+
+async function sendCode(email, code, language, kind) {
+  const locale = language === "hy" ? "hy" : "en";
+  const message = messages[locale];
+  const { subject, prompt } = message[kind];
   const transporter = createTransporter();
   await transporter.sendMail({
     from: process.env.MAIL_FROM,
     to: email,
-    subject: "Your LabCheck verification code",
-    text: `Your LabCheck email verification code is ${code}. It expires in 15 minutes.`,
-    html: `<p>Your LabCheck email verification code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>This code expires in 15 minutes. If you did not request it, you can ignore this email.</p>`,
+    subject,
+    text: message.text(prompt, code),
+    html: `<div lang="${locale}"><p>${prompt}${locale === "en" ? ":" : ""}</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>${message.expiry}</p></div>`,
   });
 }
 
-export async function sendPasswordResetCode(email, code) {
-  const transporter = createTransporter();
-  await transporter.sendMail({
-    from: process.env.MAIL_FROM,
-    to: email,
-    subject: "Your LabCheck password reset code",
-    text: `Your LabCheck password reset code is ${code}. It expires in 15 minutes.`,
-    html: `<p>Your LabCheck password reset code is:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>This code expires in 15 minutes. If you did not request it, you can ignore this email.</p>`,
-  });
+export function sendVerificationCode(email, code, language) {
+  return sendCode(email, code, language, "verification");
+}
+
+export function sendPasswordResetCode(email, code, language) {
+  return sendCode(email, code, language, "reset");
 }

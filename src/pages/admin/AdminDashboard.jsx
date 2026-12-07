@@ -2,8 +2,10 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import AdminSidebar from "./AdminSidebar.jsx";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function AdminDashboard() {
+  const { t } = usePreferences();
   const {
     academicGroups,
     academicUnits,
@@ -39,26 +41,26 @@ export default function AdminDashboard() {
 
       <div className="student-main">
         <div className="student-panel">
-          <h1>Academic Control Panel</h1>
+          <h1>{t("Academic Control Panel")}</h1>
 
           <div className="quick-stats-row">
             <div className="quick-stat-card quick-stat-completed">
-              <div className="quick-stat-label">Academic Units</div>
+              <div className="quick-stat-label">{t("Academic Units")}</div>
               <div className="quick-stat-value">{dashboard.units}</div>
             </div>
 
-            <div className="quick-stat-card" style={{ background: "#e0f2fe" }}>
-              <div className="quick-stat-label">Specializations</div>
+            <div className="quick-stat-card" style={{ background: "var(--info-surface)" }}>
+              <div className="quick-stat-label">{t("Specializations")}</div>
               <div className="quick-stat-value">{dashboard.specializations}</div>
             </div>
 
-            <div className="quick-stat-card" style={{ background: "#fee2e2" }}>
-              <div className="quick-stat-label">Academic Groups</div>
+            <div className="quick-stat-card" style={{ background: "var(--danger-surface)" }}>
+              <div className="quick-stat-label">{t("Academic Groups")}</div>
               <div className="quick-stat-value">{dashboard.academicGroups}</div>
             </div>
 
             <div className="quick-stat-card quick-stat-pending">
-              <div className="quick-stat-label">Pending Lab Changes</div>
+              <div className="quick-stat-label">{t("Pending Lab Changes")}</div>
               <div className="quick-stat-value">{dashboard.pendingRequestCount}</div>
             </div>
           </div>
@@ -66,25 +68,25 @@ export default function AdminDashboard() {
           <div className="student-card" style={{ marginTop: "1.5rem" }}>
             <div className="placement-card-header">
               <h2 className="student-card-title" style={{ marginBottom: 0 }}>
-                Coverage Alerts
+                {t("Coverage Alerts")}
               </h2>
-              <span className="placement-chip">{dashboard.uncoveredRows.length} alerts</span>
+              <span className="placement-chip">{t("{0} alerts", dashboard.uncoveredRows.length)}</span>
             </div>
 
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Offering</th>
-                  <th>Covered Labs</th>
-                  <th>Missing Labs</th>
-                  <th>Status</th>
+                  <th>{t("Offering")}</th>
+                  <th>{t("Covered Labs")}</th>
+                  <th>{t("Missing Labs")}</th>
+                  <th>{t("Status")}</th>
                 </tr>
               </thead>
               <tbody>
                 {dashboard.uncoveredRows.length === 0 ? (
                   <tr>
                     <td colSpan="4" style={{ textAlign: "center" }}>
-                      All offerings fully covered.
+                      {t("All offerings fully covered.")}
                     </td>
                   </tr>
                 ) : (
@@ -95,7 +97,7 @@ export default function AdminDashboard() {
                           {subjectsById[row.offering.subjectId]?.name ?? row.offering.subjectId}
                         </Link>
                         <div className="placement-meta">
-                          {row.offering.academicGroupId} · {row.offering.academicYear} · {row.offering.semester}
+                          {row.offering.academicGroupId} · {row.offering.academicYear} · {t(row.offering.semester)}
                         </div>
                       </td>
                       <td>
@@ -104,7 +106,7 @@ export default function AdminDashboard() {
                       <td>{row.uncoveredLabIds.join(", ")}</td>
                       <td>
                         <Link className="table-btn edit" to={`/admin/teacher-coverage?offering=${row.offering.id}`}>
-                          Assign teacher
+                          {t("Assign teacher")}
                         </Link>
                       </td>
                     </tr>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import AdminSidebar from "./AdminSidebar";
+import { usePreferences } from "../../i18n/preferences.js";
 
 const initialGroups = [
   { id: 1, name: "TT319", subgroups: [1, 2, 3] },
@@ -14,6 +15,7 @@ const initialStudents = [
 ];
 
 export default function ManageStudents() {
+  const { t } = usePreferences();
   const [groups] = useState(initialGroups);
   const [students, setStudents] = useState(initialStudents);
 
@@ -86,16 +88,16 @@ export default function ManageStudents() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Manage Students</h1>
+        <h1 className="page-title">{t("Manage Students")}</h1>
 
         {/* ADD STUDENT */}
         <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <h3>Add New Student</h3>
+          <h3>{t("Add New Student")}</h3>
 
           <div style={{ display: "flex", gap: "1rem", marginTop: "0.75rem" }}>
             <input
               type="text"
-              placeholder="Full Name"
+              placeholder={t("Full Name")}
               className="form-input"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -103,7 +105,7 @@ export default function ManageStudents() {
 
             <input
               type="email"
-              placeholder="Email"
+              placeholder={t("Email")}
               className="form-input"
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
@@ -114,7 +116,7 @@ export default function ManageStudents() {
               value={newGroup}
               onChange={(e) => setNewGroup(e.target.value)}
             >
-              <option value="">Group</option>
+              <option value="">{t("Group")}</option>
               {groups.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -128,16 +130,14 @@ export default function ManageStudents() {
               onChange={(e) => setNewSubgroup(e.target.value)}
               disabled={!newGroup}
             >
-              <option value="">Lab</option>
+              <option value="">{t("Lab Group")}</option>
               {subgroupOptions.map((sg) => (
-                <option key={sg} value={sg}>
-                  Lab {sg}
-                </option>
+                <option key={sg} value={sg}>{t("Lab Group {0}", sg)}</option>
               ))}
             </select>
 
             <button className="primary-button" onClick={addStudent}>
-              Add
+              {t("Add")}
             </button>
           </div>
         </div>
@@ -147,12 +147,12 @@ export default function ManageStudents() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Group</th>
-                <th>Lab</th>
-                <th>Status</th>
-                <th style={{ width: "180px" }}>Actions</th>
+                <th>{t("Name")}</th>
+                <th>{t("Email")}</th>
+                <th>{t("Group")}</th>
+                <th>{t("Lab Group")}</th>
+                <th>{t("Status")}</th>
+                <th style={{ width: "180px" }}>{t("Actions")}</th>
               </tr>
             </thead>
 
@@ -188,7 +188,7 @@ export default function ManageStudents() {
                       >
                         {group.subgroups.map((sg) => (
                           <option key={sg} value={sg}>
-                            Lab{sg}
+                            {t("Lab Group {0}", sg)}
                           </option>
                         ))}
                       </select>
@@ -199,7 +199,7 @@ export default function ManageStudents() {
                       <span
                         className={s.status === "active" ? "status-active" : "status-inactive"}
                       >
-                        {s.status}
+                        {t(s.status)}
                       </span>
                     </td>
 
@@ -209,14 +209,14 @@ export default function ManageStudents() {
                           className="table-btn edit"
                           onClick={() => toggleStatus(s.id)}
                         >
-                          {s.status === "active" ? "Deactivate" : "Activate"}
+                          {s.status === "active" ? t("Deactivate") : t("Activate")}
                         </button>
 
                         <button
                           className="table-btn delete"
                           onClick={() => deleteStudent(s.id)}
                         >
-                          Delete
+                          {t("Delete")}
                         </button>
                       </div>
                     </td>
@@ -227,7 +227,7 @@ export default function ManageStudents() {
               {students.length === 0 && (
                 <tr>
                   <td colSpan="6" style={{ textAlign: "center" }}>
-                    No students found
+                    {t("No students found")}
                   </td>
                 </tr>
               )}

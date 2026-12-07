@@ -15,13 +15,13 @@
   background: transparent;
   cursor: pointer;
   font-size: 0.92rem;
-  color: #526277;
+  color: var(--text-muted);
   transition: background 0.15s;
   margin-bottom: 4px;
 }
 
 .sidebar-pill:hover {
-  background: #f2f3ec;
+  background: var(--surface-subtle);
 }
 
 .sidebar-pill-active {

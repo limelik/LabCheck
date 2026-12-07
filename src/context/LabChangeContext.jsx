@@ -4,6 +4,7 @@ import { apiRequest } from "../lib/api.js";
 import { getMidtermLabPoints, MIDTERM_LAB_POINTS } from "../data/labData.js";
 
 import { getMidtermReadiness } from "../data/midtermReadiness.js";
+import { usePreferences } from "../i18n/preferences.js";
 
 const LabChangeContext = createContext(null);
 const MAX_STUDENTS_PER_LAB = 16;
@@ -15,6 +16,7 @@ function fullName(person) {
 }
 
 export function LabChangeProvider({ children }) {
+  const { t } = usePreferences();
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(Boolean(user));
@@ -461,14 +463,14 @@ export function LabChangeProvider({ children }) {
   // Background refreshes must preserve the dashboard and its local UI state.
   // Only replace it with a loading screen before the first data load.
   if (user && !data && (loading || !loadError)) {
-    return <p className="auth-info">Loading LabCheck data...</p>;
+    return <p className="auth-info">{t("Loading LabCheck data...")}</p>;
   }
   if (user && loadError && !data) {
     return (
       <div className="auth-error" role="alert">
-        {loadError} <button type="button"
+        {t(loadError)} <button type="button"
           onClick={() => refresh().catch((error) => console.error("Could not reload LabCheck data:", error))}>
-          Try again
+          {t("Try again")}
         </button>
       </div>
     );

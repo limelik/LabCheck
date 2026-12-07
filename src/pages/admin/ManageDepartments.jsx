@@ -1,7 +1,9 @@
 import { useState } from "react";
 import AdminSidebar from "./AdminSidebar";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function ManageDepartments() {
+  const { t } = usePreferences();
   const [departments, setDepartments] = useState([
     { id: 1, name: "Computer Science", short: "CS" },
     { id: 2, name: "Information Technology", short: "IT" },
@@ -36,29 +38,29 @@ export default function ManageDepartments() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Manage Departments</h1>
+        <h1 className="page-title">{t("Manage Departments")}</h1>
 
         {/* ADD DEPARTMENT FORM */}
         <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <h3>Add New Department</h3>
+          <h3>{t("Add New Department")}</h3>
 
           <div style={{ display: "flex", gap: "1rem", marginTop: "0.75rem" }}>
             <input
               type="text"
-              placeholder="Department Name"
+              placeholder={t("Department Name")}
               value={newDeptName}
               onChange={(e) => setNewDeptName(e.target.value)}
               className="form-input"
             />
             <input
               type="text"
-              placeholder="Short Code (e.g., CS)"
+              placeholder={t("Short Code (e.g., CS)")}
               value={newDeptShort}
               onChange={(e) => setNewDeptShort(e.target.value)}
               className="form-input"
             />
             <button className="primary-button" onClick={addDepartment}>
-              Add
+              {t("Add")}
             </button>
           </div>
         </div>
@@ -68,9 +70,9 @@ export default function ManageDepartments() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Short Code</th>
-                <th style={{ width: "120px" }}>Actions</th>
+                <th>{t("Name")}</th>
+                <th>{t("Short Code")}</th>
+                <th style={{ width: "120px" }}>{t("Actions")}</th>
               </tr>
             </thead>
 
@@ -81,12 +83,12 @@ export default function ManageDepartments() {
                   <td>{dept.short}</td>
                   <td>
                     <div style={{ display: "flex", gap: "0.5rem" }}>
-                      <button className="table-btn edit">Edit</button>
+                      <button className="table-btn edit">{t("Edit")}</button>
                       <button
                         className="table-btn delete"
                         onClick={() => deleteDepartment(dept.id)}
                       >
-                        Delete
+                        {t("Delete")}
                       </button>
                     </div>
                   </td>
@@ -96,7 +98,7 @@ export default function ManageDepartments() {
               {departments.length === 0 && (
                 <tr>
                   <td colSpan="3" style={{ textAlign: "center" }}>
-                    No departments found
+                    {t("No departments found")}
                   </td>
                 </tr>
               )}

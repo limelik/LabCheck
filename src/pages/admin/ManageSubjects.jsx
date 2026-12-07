@@ -1,5 +1,6 @@
 import { useState } from "react";
 import AdminSidebar from "./AdminSidebar";
+import { usePreferences } from "../../i18n/preferences.js";
 
 const initialDepartments = [
   { id: 1, name: "Computer Science", short: "CS" },
@@ -8,6 +9,7 @@ const initialDepartments = [
 ];
 
 export default function ManageSubjects() {
+  const { t } = usePreferences();
   const [departments] = useState(initialDepartments);
 
   const [subjects, setSubjects] = useState([
@@ -43,16 +45,16 @@ export default function ManageSubjects() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Manage Subjects</h1>
+        <h1 className="page-title">{t("Manage Subjects")}</h1>
 
         {/* ADD SUBJECT */}
         <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <h3>Add New Subject</h3>
+          <h3>{t("Add New Subject")}</h3>
 
           <div style={{ display: "flex", gap: "1rem", marginTop: "0.75rem" }}>
             <input
               type="text"
-              placeholder="Subject Name"
+              placeholder={t("Subject Name")}
               className="form-input"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -63,7 +65,7 @@ export default function ManageSubjects() {
               value={newDept}
               onChange={(e) => setNewDept(e.target.value)}
             >
-              <option value="">Department</option>
+              <option value="">{t("Department")}</option>
 
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -73,7 +75,7 @@ export default function ManageSubjects() {
             </select>
 
             <button className="primary-button" onClick={addSubject}>
-              Add
+              {t("Add")}
             </button>
           </div>
         </div>
@@ -83,9 +85,9 @@ export default function ManageSubjects() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Subject Name</th>
-                <th>Department</th>
-                <th style={{ width: "150px" }}>Actions</th>
+                <th>{t("Subject Name")}</th>
+                <th>{t("Department")}</th>
+                <th style={{ width: "150px" }}>{t("Actions")}</th>
               </tr>
             </thead>
 
@@ -96,17 +98,17 @@ export default function ManageSubjects() {
 
                   <td>
                     {departments.find((d) => d.id === s.departmentId)?.name ||
-                      "Unknown"}
+                      t("Unknown")}
                   </td>
 
                   <td>
                     <div style={{ display: "flex", gap: "0.5rem" }}>
-                      <button className="table-btn edit">Edit</button>
+                      <button className="table-btn edit">{t("Edit")}</button>
                       <button
                         className="table-btn delete"
                         onClick={() => deleteSubject(s.id)}
                       >
-                        Delete
+                        {t("Delete")}
                       </button>
                     </div>
                   </td>
@@ -116,7 +118,7 @@ export default function ManageSubjects() {
               {subjects.length === 0 && (
                 <tr>
                   <td colSpan="3" style={{ textAlign: "center" }}>
-                    No subjects found
+                    {t("No subjects found")}
                   </td>
                 </tr>
               )}

@@ -2,6 +2,7 @@ import { labGroupLabel } from "../../data/groupLabels.js";
 import { useMemo } from "react";
 import "./TeacherSidebar.css";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function TeacherSidebar({
   onOpenHome,
@@ -17,6 +18,7 @@ export default function TeacherSidebar({
   view,
   setView,
 }) {
+  const { t } = usePreferences();
   const {
     academicGroupsById,
     currentTeacher,
@@ -101,9 +103,9 @@ export default function TeacherSidebar({
       <button type="button"
         className={"sidebar-pill " + (!selectedSubject && view !== "requests" ? "sidebar-pill-active" : "")}
         onClick={onOpenHome}>
-        Home
+        {t("Home")}
       </button>
-      <h3 className="sidebar-title">Subjects</h3>
+      <h3 className="sidebar-title">{t("Subjects")}</h3>
 
       {subjectTree.map((subject) => {
         const isSubjectActive = selectedSubject === subject.id;
@@ -164,7 +166,7 @@ export default function TeacherSidebar({
             }
           }}
         >
-          Progress Overview
+          {t("Progress Overview")}
         </button>
       </div>
 
@@ -174,9 +176,7 @@ export default function TeacherSidebar({
             "sidebar-pill progress-pill " + (view === "requests" ? "sidebar-pill-active" : "")
           }
           onClick={() => setView("requests")}
-        >
-          Lab Change Queue ({pendingRequestCount})
-        </button>
+        >{t("Lab Change Queue ({0})", pendingRequestCount)}</button>
       </div>
     </aside>
   );

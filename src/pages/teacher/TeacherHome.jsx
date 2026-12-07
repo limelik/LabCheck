@@ -1,7 +1,9 @@
 import { useLabChange } from "../../context/LabChangeContext.jsx";
 import "./TeacherHome.css";
+import { usePreferences } from "../../i18n/preferences.js";
 
 export default function TeacherHome({ onOpenClass }) {
+  const { t } = usePreferences();
   const {
     currentTeacher, teacherAssignments, offeringsById, subjectsById,
     academicGroupsById, labGroupsById,
@@ -27,21 +29,21 @@ export default function TeacherHome({ onOpenClass }) {
     <div className="teacher-home">
       <section className="student-welcome">
         <div className="student-welcome-copy">
-          <p className="student-welcome-kicker">Teacher dashboard</p>
-          <h1>Welcome, {currentTeacher.firstName} {currentTeacher.lastName}!</h1>
-          <p className="student-welcome-description">Here’s an overview of your classes. Manage lab assignments or pick up where you left off with grading.</p>
+          <p className="student-welcome-kicker">{t("Teacher dashboard")}</p>
+          <h1>{t("Welcome, {0} {1}!", currentTeacher.firstName, currentTeacher.lastName)}</h1>
+          <p className="student-welcome-description">{t("Here’s an overview of your classes. Manage lab assignments or pick up where you left off with grading.")}</p>
           <div className="student-welcome-meta">
-            <span>{classes.length} assigned {classes.length === 1 ? "class" : "classes"}</span>
+            <span>{classes.length === 1 ? t("{0} assigned class", classes.length) : t("{0} assigned classes", classes.length)}</span>
           </div>
         </div>
         <div className="student-welcome-mark" aria-hidden="true">LC</div>
       </section>
 
       <section aria-labelledby="teacher-classes-title">
-        <h2 id="teacher-classes-title" className="student-card-title">Your classes</h2>
+        <h2 id="teacher-classes-title" className="student-card-title">{t("Your classes")}</h2>
         {classes.length === 0 ? (
           <div className="student-card">
-            <p>Your assigned classes will appear here.</p>
+            <p>{t("Your assigned classes will appear here.")}</p>
           </div>
         ) : (
           <div className="teacher-class-grid">
@@ -54,20 +56,20 @@ export default function TeacherHome({ onOpenClass }) {
                 <article className="teacher-class-card" key={offering.id}>
                   <div className="teacher-class-heading">
                     <span className="teacher-class-group">{group?.code ?? offering.academicGroupId}</span>
-                    <span className="placement-chip">{secondLocked ? "Both midterms finished" : `Midterm ${midtermNo} · Active`}</span>
+                    <span className="placement-chip">{secondLocked ? t("Both midterms finished") : t("Midterm {0} · Active", midtermNo)}</span>
                   </div>
-                  <h3>{subjectsById[offering.subjectId]?.name ?? "Subject"}</h3>
-                  <p className="placement-meta">{offering.academicYear} · {offering.semester}</p>
+                  <h3>{subjectsById[offering.subjectId]?.name ?? t("Subject")}</h3>
+                  <p className="placement-meta">{offering.academicYear} · {t(offering.semester)}</p>
                   <button type="button" className="primary-button teacher-class-assignments"
                     onClick={() => onOpenClass(offering, "labs", null, midtermNo)}>
-                    Lab assignments
+                    {t("Lab assignments")}
                   </button>
                   <div className="teacher-class-progress">
-                    <p>Progress overview</p>
+                    <p>{t("Progress overview")}</p>
                     <div className="teacher-class-groups">
                       {[...labGroupIds].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true })).map((labGroupId) => (
                         <button type="button" className="table-btn edit" key={labGroupId}
-                          aria-label={`Progress overview for ${subjectsById[offering.subjectId]?.name}, ${labGroupsById[labGroupId]?.name ?? labGroupId}`}
+                          aria-label={t("Progress overview for {0}, {1}", subjectsById[offering.subjectId]?.name, labGroupsById[labGroupId]?.name ?? labGroupId)}
                           onClick={() => onOpenClass(offering, "progress", labGroupId, midtermNo)}>
                           {labGroupsById[labGroupId]?.name ?? labGroupId} →
                         </button>

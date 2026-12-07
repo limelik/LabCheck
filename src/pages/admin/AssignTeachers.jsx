@@ -2,21 +2,23 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AdminSidebar from "./AdminSidebar.jsx";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
+import { usePreferences } from "../../i18n/preferences.js";
 
-function getCoverageLabel(row, teachersById) {
+function getCoverageLabel(row, teachersById, t) {
   if (!row.coverage.teacherIds.length) {
-    return "No teacher";
+    return t("No teacher");
   }
 
   if (row.coverage.teacherIds.length === 1 && row.coverage.coveredCount === row.coverage.totalCount) {
     const teacher = teachersById[row.coverage.teacherIds[0]];
-    return `${teacher.firstName} ${teacher.lastName} covers all labs`;
+    return t("{0} {1} covers all labs", teacher.firstName, teacher.lastName);
   }
 
-  return `${row.coverage.teacherIds.length} teachers assigned`;
+  return t("{0} teachers assigned", row.coverage.teacherIds.length);
 }
 
 export default function AssignTeachers() {
+  const { t } = usePreferences();
   const [searchParams] = useSearchParams();
   const {
     academicGroupsById,
@@ -88,7 +90,7 @@ export default function AssignTeachers() {
       <AdminSidebar />
 
       <main className="teacher-main">
-        <h1 className="page-title">Teacher Coverage</h1>
+        <h1 className="page-title">{t("Teacher Coverage")}</h1>
 
         <div className="card" style={{ marginBottom: "1.5rem" }}>
           <div className="admin-form-grid">
@@ -97,7 +99,7 @@ export default function AssignTeachers() {
               value={selectedTeacher}
               onChange={(event) => setSelectedTeacher(event.target.value)}
             >
-              <option value="">Select teacher</option>
+              <option value="">{t("Select teacher")}</option>
               {teachers.map((teacher) => (
                 <option key={teacher.id} value={teacher.id}>
                   {teacher.firstName} {teacher.lastName}
@@ -113,10 +115,10 @@ export default function AssignTeachers() {
                 setSelectedLabGroupIds([]);
               }}
             >
-              <option value="">Select offering</option>
+              <option value="">{t("Select offering")}</option>
               {coverageRows.map((row) => (
                 <option key={row.offering.id} value={row.offering.id}>
-                  {row.subject.name} - {row.academicGroup.code} - {row.offering.academicYear} - {row.offering.semester}
+                  {row.subject.name} - {row.academicGroup.code} - {row.offering.academicYear} - {t(row.offering.semester)}
                 </option>
               ))}
             </select>
@@ -129,8 +131,8 @@ export default function AssignTeachers() {
                 setSelectedLabGroupIds([]);
               }}
             >
-              <option value="all">Assign all labs</option>
-              <option value="split">Assign selected labs</option>
+              <option value="all">{t("Assign all labs")}</option>
+              <option value="split">{t("Assign selected labs")}</option>
             </select>
 
             <button
@@ -142,7 +144,7 @@ export default function AssignTeachers() {
               }
               onClick={assignCoverage}
             >
-              Save Coverage
+              {t("Save Coverage")}
             </button>
           </div>
 
@@ -165,7 +167,7 @@ export default function AssignTeachers() {
 
           {message && (
             <p className="student-helper-text" style={{ marginBottom: 0 }}>
-              {message}
+              {t(message)}
             </p>
           )}
         </div>
@@ -174,11 +176,11 @@ export default function AssignTeachers() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Offering</th>
-                <th>Labs</th>
-                <th>Coverage</th>
-                <th>Teachers</th>
-                <th>Status</th>
+                <th>{t("Offering")}</th>
+                <th>{t("Labs")}</th>
+                <th>{t("Coverage")}</th>
+                <th>{t("Teachers")}</th>
+                <th>{t("Status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -187,14 +189,14 @@ export default function AssignTeachers() {
                   <td>
                     {row.subject.name}
                     <div className="placement-meta">
-                      {row.academicGroup.code} • {row.offering.academicYear} • {row.offering.semester}
+                      {row.academicGroup.code} • {row.offering.academicYear} • {t(row.offering.semester)}
                     </div>
                   </td>
                   <td>{row.academicGroup.labGroupIds.join(", ")}</td>
                   <td>
                     {row.coverage.coveredCount}/{row.coverage.totalCount}
                   </td>
-                  <td>{getCoverageLabel(row, teachersById)}</td>
+                  <td>{getCoverageLabel(row, teachersById, t)}</td>
                   <td>
                     <span
                       className={
@@ -203,7 +205,7 @@ export default function AssignTeachers() {
                           : "status-badge status-badge-pending"
                       }
                     >
-                      {row.coverage.isFullyCovered ? "Covered" : "Needs coverage"}
+                      {row.coverage.isFullyCovered ? t("Covered") : t("Needs coverage")}
                     </span>
                   </td>
                 </tr>
