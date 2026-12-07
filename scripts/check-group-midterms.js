@@ -50,8 +50,11 @@ try {
   server = await new Promise((resolve) => {
     const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
   });
-  const api = (teacherId, path, method = "GET") => fetch(`http://127.0.0.1:${server.address().port}/api${path}`, {
-    method, headers: { "x-test-teacher": String(teacherId), origin: process.env.APP_ORIGIN || "http://localhost:5173" },
+  const api = (teacherId, path, method = "GET", body) => fetch(`http://127.0.0.1:${server.address().port}/api${path}`, {
+    method,
+    headers: { "x-test-teacher": String(teacherId), origin: process.env.APP_ORIGIN || "http://localhost:5173",
+      "content-type": "application/json" },
+    body: JSON.stringify(body),
   });
   const finishResponse = await api(first.teacherId, `/teacher/offerings/${first.offeringId}/midterms/1/lock`, "POST");
   assert.equal(finishResponse.status, 200, await finishResponse.text());
@@ -73,15 +76,41 @@ try {
     "UPDATE student_midterm_results SET exam_score = exam_score WHERE student_subject_enrollment_id = ? AND midterm_no = 1", [enrollment.id]), /finished/);
   await rejected(() => connection.execute(
     "UPDATE student_subject_enrollments SET lab_group_id = ? WHERE id = ?", [other.groupId, enrollment.id]), /lab group finishes/);
-  await rejected(() => connection.execute(
-    "UPDATE lab_assignments SET title = title WHERE subject_group_offering_id = ? AND midterm_no = 1", [first.offeringId]), /Shared lab/);
   const [[otherEnrollment]] = await connection.execute(
     "SELECT id FROM student_subject_enrollments WHERE subject_group_offering_id = ? AND lab_group_id = ? LIMIT 1",
     [other.offeringId, other.groupId]);
   await connection.execute(`INSERT INTO student_midterm_results (student_subject_enrollment_id, midterm_no, exam_score)
     VALUES (?, 1, 2) ON DUPLICATE KEY UPDATE exam_score = 2`, [otherEnrollment.id]);
   const [[lab]] = await connection.execute(
-    "SELECT id FROM lab_assignments WHERE subject_group_offering_id = ? AND midterm_no = 1 LIMIT 1", [first.offeringId]);
+    "SELECT id, max_grade AS difficulty FROM lab_assignments WHERE subject_group_offering_id = ? AND midterm_no = 1 LIMIT 1",
+    [first.offeringId]);
+  const [[beforeEdit]] = await connection.execute(
+    "SELECT grade, attendance FROM student_lab_results WHERE student_subject_enrollment_id = ? AND lab_assignment_id = ?",
+    [enrollment.id, lab.id]);
+  const update = { title: "Updated lab", description: "Updated instructions", difficulty: lab.difficulty };
+  const editResponse = await api(first.teacherId, `/teacher/labs/${lab.id}`, "PATCH", update);
+  assert.equal(editResponse.status, 200, await editResponse.text());
+  const [[unassigned]] = await connection.execute(
+    `SELECT t.id FROM teachers t WHERE NOT EXISTS (
+       SELECT 1 FROM teacher_subject_assignments tsa
+       WHERE tsa.teacher_id = t.id AND tsa.subject_group_offering_id = ?
+     ) LIMIT 1`, [first.offeringId]);
+  assert.equal((await api(unassigned.id, `/teacher/labs/${lab.id}`, "PATCH", update)).status, 404);
+  const [[editedLab]] = await connection.execute(
+    "SELECT title, description, max_grade AS difficulty FROM lab_assignments WHERE id = ?", [lab.id]);
+  assert.deepEqual(editedLab, update);
+  const [[afterEdit]] = await connection.execute(
+    "SELECT grade, attendance FROM student_lab_results WHERE student_subject_enrollment_id = ? AND lab_assignment_id = ?",
+    [enrollment.id, lab.id]);
+  assert.deepEqual(afterEdit, beforeEdit);
+  const [[teacher]] = await connection.execute("SELECT user_account_id AS accountId FROM teachers WHERE id = ?", [first.teacherId]);
+  const [attachment] = await connection.execute(
+    `INSERT INTO lab_attachments
+     (lab_assignment_id, uploaded_by_user_account_id, storage_name, original_name, file_size)
+     VALUES (?, ?, 'rollback-only.txt', 'instructions.txt', 12)`, [lab.id, teacher.accountId]);
+  await connection.execute("DELETE FROM lab_attachments WHERE id = ?", [attachment.insertId]);
+  await rejected(() => connection.execute(
+    "DELETE FROM lab_assignments WHERE id = ?", [lab.id]), /Shared lab/);
   await connection.execute(`INSERT INTO student_lab_results (student_subject_enrollment_id, lab_assignment_id, attendance, grade)
     VALUES (?, ?, 'PRESENT', 0) ON DUPLICATE KEY UPDATE attendance = 'PRESENT', grade = 0`, [otherEnrollment.id, lab.id]);
   const [[last]] = await connection.execute(
@@ -91,7 +120,7 @@ try {
   const [[global]] = await connection.execute(
     "SELECT status FROM offering_midterms WHERE subject_group_offering_id = ? AND midterm_no = 1", [first.offeringId]);
   assert.equal(global.status, "OPEN", "Other teachers must not be globally locked");
-  console.log("Passed: own groups finish independently; incomplete/unauthorized groups blocked; finalized grades and shared labs protected; other teacher can grade; Midterm 2 labs can start.");
+  console.log("Passed: groups finish independently, finalized results are protected, and shared labs can be edited after finishing. Other teachers can grade and Midterm 2 labs can start.");
 } finally {
   if (server) await new Promise((resolve) => server.close(resolve));
   await connection.rollback();

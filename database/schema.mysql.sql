@@ -239,6 +239,17 @@ CREATE TABLE lab_assignments (
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS lab_attendance_locks (
+  lab_assignment_id INT UNSIGNED NOT NULL,
+  lab_group_id INT UNSIGNED NOT NULL,
+  locked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (lab_assignment_id, lab_group_id),
+  CONSTRAINT attendance_lock_lab_fk FOREIGN KEY (lab_assignment_id)
+    REFERENCES lab_assignments(id) ON DELETE RESTRICT,
+  CONSTRAINT attendance_lock_group_fk FOREIGN KEY (lab_group_id)
+    REFERENCES lab_groups(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE lab_attachments (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   lab_assignment_id INT UNSIGNED NOT NULL,
@@ -263,9 +274,13 @@ CREATE TABLE student_lab_results (
   lab_assignment_id INT UNSIGNED NOT NULL,
   student_subject_enrollment_id INT UNSIGNED NOT NULL,
   attendance ENUM('PRESENT', 'ABSENT', 'EXCUSED', 'UNMARKED') NOT NULL DEFAULT 'UNMARKED',
+  attendance_locked_at DATETIME NULL,
+  made_up_at DATETIME NULL,
   grade TINYINT UNSIGNED NULL,
   PRIMARY KEY (id),
   UNIQUE KEY student_lab_results_ux (lab_assignment_id, student_subject_enrollment_id),
+  CONSTRAINT student_lab_results_makeup_chk
+    CHECK (made_up_at IS NULL OR (attendance = 'ABSENT' AND attendance_locked_at IS NOT NULL)),
   CONSTRAINT student_lab_results_grade_chk
     CHECK (grade IS NULL OR grade <= 16),
   CONSTRAINT student_lab_results_lab_fk
@@ -527,22 +542,26 @@ BEGIN
   END IF;
 END$$
 
-DROP TRIGGER IF EXISTS lab_assignments_validate_before_update$$
-CREATE TRIGGER lab_assignments_validate_before_update
+DROP TRIGGER IF EXISTS lab_assignments_validate_edit_before_update$$
+CREATE TRIGGER lab_assignments_validate_edit_before_update
 BEFORE UPDATE ON lab_assignments
 FOR EACH ROW
 BEGIN
   DECLARE v_total_grade DECIMAL(4, 2) DEFAULT NULL;
   DECLARE v_allocated_grade DECIMAL(6, 2) DEFAULT 0;
 
-  IF EXISTS (SELECT 1 FROM lab_group_midterm_locks WHERE subject_group_offering_id = OLD.subject_group_offering_id AND midterm_no = OLD.midterm_no) OR EXISTS (SELECT 1 FROM lab_group_midterm_locks WHERE subject_group_offering_id = NEW.subject_group_offering_id AND midterm_no = NEW.midterm_no) THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Shared lab assignments are read-only after a lab group finishes this midterm.';
-  END IF;
-  IF (SELECT status FROM offering_midterms WHERE subject_group_offering_id = OLD.subject_group_offering_id
-      AND midterm_no = OLD.midterm_no) <> 'OPEN' OR
-     (SELECT status FROM offering_midterms WHERE subject_group_offering_id = NEW.subject_group_offering_id
-      AND midterm_no = NEW.midterm_no) <> 'OPEN' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Midterm is locked.';
+  IF NEW.id <> OLD.id OR NEW.lab_number <> OLD.lab_number OR
+     NEW.subject_group_offering_id <> OLD.subject_group_offering_id OR NEW.midterm_no <> OLD.midterm_no THEN
+    IF EXISTS (SELECT 1 FROM lab_group_midterm_locks
+               WHERE (subject_group_offering_id = OLD.subject_group_offering_id AND midterm_no = OLD.midterm_no)
+                  OR (subject_group_offering_id = NEW.subject_group_offering_id AND midterm_no = NEW.midterm_no)) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This midterm is locked.';
+    END IF;
+    IF EXISTS (SELECT 1 FROM offering_midterms WHERE status <> 'OPEN'
+               AND ((subject_group_offering_id = OLD.subject_group_offering_id AND midterm_no = OLD.midterm_no)
+                 OR (subject_group_offering_id = NEW.subject_group_offering_id AND midterm_no = NEW.midterm_no))) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Midterm is locked.';
+    END IF;
   END IF;
   IF NEW.midterm_no = 2 AND (SELECT status FROM offering_midterms
       WHERE subject_group_offering_id = NEW.subject_group_offering_id AND midterm_no = 1) <> 'LOCKED' AND NOT EXISTS (SELECT 1 FROM lab_group_midterm_locks WHERE subject_group_offering_id = NEW.subject_group_offering_id AND midterm_no = 1) THEN
@@ -801,7 +820,8 @@ BEGIN
               AND slr.student_subject_enrollment_id = sse.id
             WHERE la.subject_group_offering_id = NEW.subject_group_offering_id
               AND la.midterm_no = NEW.midterm_no
-              AND (slr.grade IS NULL OR slr.attendance = 'UNMARKED')
+              AND (slr.id IS NULL OR slr.attendance = 'UNMARKED'
+                OR (slr.grade IS NULL AND (slr.attendance <> 'ABSENT' OR slr.made_up_at IS NOT NULL)))
           )
         )
     ) THEN
@@ -919,16 +939,18 @@ FROM (
     sse.id AS student_subject_enrollment_id,
     om.midterm_no,
     COUNT(la.id) AS lab_count,
-    COALESCE(SUM(CASE WHEN slr.attendance = 'ABSENT' THEN 1 ELSE 0 END), 0) AS absences,
+    COALESCE(SUM(CASE WHEN slr.attendance = 'ABSENT' AND slr.made_up_at IS NULL THEN 1 ELSE 0 END), 0) AS absences,
     CASE
       WHEN COUNT(la.id) = 0 OR
-        SUM(CASE WHEN la.id IS NOT NULL AND slr.grade IS NULL THEN 1 ELSE 0 END) > 0
+        SUM(CASE WHEN la.id IS NOT NULL AND slr.grade IS NULL AND (
+          slr.id IS NULL OR slr.attendance <> 'ABSENT' OR slr.made_up_at IS NOT NULL
+        ) THEN 1 ELSE 0 END) > 0
       THEN NULL
       ELSE COALESCE(SUM(slr.grade), 0)
     END AS lab_points,
     MAX(smr.exam_score) AS exam_points,
     CASE
-      WHEN COALESCE(SUM(CASE WHEN slr.attendance = 'ABSENT' THEN 1 ELSE 0 END), 0)
+      WHEN COALESCE(SUM(CASE WHEN slr.attendance = 'ABSENT' AND slr.made_up_at IS NULL THEN 1 ELSE 0 END), 0)
         >= 3 THEN 'NOT_ALLOWED'
       ELSE 'ALLOWED'
     END AS eligibility
@@ -945,6 +967,30 @@ FROM (
 ) AS progress;
 
 DELIMITER $$
+DROP TRIGGER IF EXISTS student_lab_results_preserve_attendance$$
+CREATE TRIGGER student_lab_results_preserve_attendance
+BEFORE UPDATE ON student_lab_results
+FOR EACH ROW
+BEGIN
+  IF OLD.attendance_locked_at IS NOT NULL AND (
+    NOT (NEW.attendance_locked_at <=> OLD.attendance_locked_at) OR
+    NEW.attendance <> OLD.attendance OR
+    NEW.lab_assignment_id <> OLD.lab_assignment_id OR
+    NEW.student_subject_enrollment_id <> OLD.student_subject_enrollment_id
+  ) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This attendance is locked.';
+  END IF;
+  IF OLD.attendance_locked_at IS NOT NULL AND NOT (NEW.grade <=> OLD.grade) AND (
+    OLD.grade IS NOT NULL OR NEW.grade IS NULL OR OLD.attendance = 'UNMARKED' OR
+    (OLD.attendance = 'ABSENT' AND OLD.made_up_at IS NULL)
+  ) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This lab grade is locked.';
+  END IF;
+  IF OLD.made_up_at IS NOT NULL AND NOT (NEW.made_up_at <=> OLD.made_up_at) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This make-up is already recorded.';
+  END IF;
+END$$
+
 DROP TRIGGER IF EXISTS group_midterm_lock_validate$$
 CREATE TRIGGER group_midterm_lock_validate
 BEFORE INSERT ON lab_group_midterm_locks
@@ -972,7 +1018,8 @@ BEGIN
         AND (r.exam_score IS NULL OR EXISTS (SELECT 1 FROM lab_assignments la
           LEFT JOIN student_lab_results slr ON slr.lab_assignment_id = la.id AND slr.student_subject_enrollment_id = e.id
           WHERE la.subject_group_offering_id = NEW.subject_group_offering_id AND la.midterm_no = NEW.midterm_no
-            AND (slr.grade IS NULL OR slr.attendance = 'UNMARKED')))) THEN
+            AND (slr.id IS NULL OR slr.attendance = 'UNMARKED'
+                OR (slr.grade IS NULL AND (slr.attendance <> 'ABSENT' OR slr.made_up_at IS NOT NULL)))))) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Complete grades, attendance, and exam scores for this lab group first.';
   END IF;
 END$$
@@ -1112,36 +1159,6 @@ FOR EACH ROW
 BEGIN
   IF EXISTS (SELECT 1 FROM lab_group_midterm_locks WHERE subject_group_offering_id = OLD.subject_group_offering_id AND lab_group_id = OLD.lab_group_id) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot change enrollment after its lab group finishes a midterm.';
-  END IF;
-END$$
-
-DROP TRIGGER IF EXISTS attachment_group_lock_insert$$
-CREATE TRIGGER attachment_group_lock_insert
-BEFORE INSERT ON lab_attachments
-FOR EACH ROW
-BEGIN
-  IF EXISTS (SELECT 1 FROM lab_assignments la JOIN lab_group_midterm_locks l ON l.subject_group_offering_id = la.subject_group_offering_id AND l.midterm_no = la.midterm_no WHERE la.id = NEW.lab_assignment_id) THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Shared lab attachments are read-only after a lab group finishes this midterm.';
-  END IF;
-END$$
-
-DROP TRIGGER IF EXISTS attachment_group_lock_update$$
-CREATE TRIGGER attachment_group_lock_update
-BEFORE UPDATE ON lab_attachments
-FOR EACH ROW
-BEGIN
-  IF EXISTS (SELECT 1 FROM lab_assignments la JOIN lab_group_midterm_locks l ON l.subject_group_offering_id = la.subject_group_offering_id AND l.midterm_no = la.midterm_no WHERE la.id = OLD.lab_assignment_id) OR EXISTS (SELECT 1 FROM lab_assignments la JOIN lab_group_midterm_locks l ON l.subject_group_offering_id = la.subject_group_offering_id AND l.midterm_no = la.midterm_no WHERE la.id = NEW.lab_assignment_id) THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Shared lab attachments are read-only after a lab group finishes this midterm.';
-  END IF;
-END$$
-
-DROP TRIGGER IF EXISTS attachment_group_lock_delete$$
-CREATE TRIGGER attachment_group_lock_delete
-BEFORE DELETE ON lab_attachments
-FOR EACH ROW
-BEGIN
-  IF EXISTS (SELECT 1 FROM lab_assignments la JOIN lab_group_midterm_locks l ON l.subject_group_offering_id = la.subject_group_offering_id AND l.midterm_no = la.midterm_no WHERE la.id = OLD.lab_assignment_id) THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Shared lab attachments are read-only after a lab group finishes this midterm.';
   END IF;
 END$$
 

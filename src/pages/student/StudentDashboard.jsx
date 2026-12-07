@@ -1,7 +1,7 @@
 import AttachmentLinks from "../../components/AttachmentLinks.jsx";
 import { useMemo, useState } from "react";
 import DashboardLayout from "../../layout/DashboardLayout.jsx";
-import { getLabTitle } from "../../data/labData.js";
+import { getLabNumber, getLabTitle } from "../../data/labData.js";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
 import { usePreferences } from "../../i18n/preferences.js";
 
@@ -406,10 +406,13 @@ function StudentProgressOverview({ labsByOffering, placements, teacherProgressBy
           ).length;
           const notAllowed = absences >= 3;
           const allGraded = midtermLabs.length > 0 && midtermLabs.every(
-            (lab) => Number.isInteger(subjectProgress[lab.id]?.grade)
+            (lab) => subjectProgress[lab.id]?.attendance === "absent" || Number.isInteger(subjectProgress[lab.id]?.grade)
           );
           const score = allGraded
-            ? midtermLabs.reduce((sum, lab) => sum + subjectProgress[lab.id].grade, 0)
+            ? midtermLabs.reduce((sum, lab) => {
+                const grade = subjectProgress[lab.id].grade;
+                return sum + (Number.isInteger(grade) ? grade : 0);
+              }, 0)
             : null;
           const examScore = teacherRow?.examScores?.[midtermNo] ?? null;
           const overallScore = score === null || examScore === null
@@ -427,10 +430,10 @@ function StudentProgressOverview({ labsByOffering, placements, teacherProgressBy
                       const result = subjectProgress[lab.id] ?? {};
                       return (
                         <tr key={lab.id}>
-                          <td>{getLabTitle(lab, t)}</td>
+                          <td>{t("Lab {0}", getLabNumber(lab))}</td>
                           <td>{lab.difficulty}</td>
                           <td>{Number.isInteger(result.grade) ? result.grade : "—"}</td>
-                          <td>{t(result.attendance ?? "Unmarked")}</td>
+                          <td>{t(result.attendance === "madeUp" ? "Made up" : result.attendance ?? "Unmarked")}</td>
                         </tr>
                       );
                     })}
@@ -442,7 +445,7 @@ function StudentProgressOverview({ labsByOffering, placements, teacherProgressBy
           );
         });
       })}
-      <p className="legend">{t("Whole-number grades · 3+ absences: Not allowed · Each midterm has 16 lab points and a 4-point exam")}</p>
+      <p className="legend">{t("Whole-number grades · 3+ outstanding absences: Not allowed · Each midterm has 16 lab points and a 4-point exam")}</p>
     </div>
   );
 }

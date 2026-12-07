@@ -50,14 +50,14 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
   } = useLabChange();
   const labList = labsByOffering[offeringId] ?? [];
   const activeMidterm = getActiveMidtermForOffering(offeringId);
-  const readOnly = areMidtermAssignmentsLocked(offeringId, activeMidterm);
+  const labListLocked = areMidtermAssignmentsLocked(offeringId, activeMidterm);
   const visibleLabs = labList.filter((lab) => (lab.midtermNo ?? 1) === activeMidterm);
   const remainingPoints = MIDTERM_LAB_POINTS - getMidtermLabPoints(labList, activeMidterm);
   const nextLabNumber = Math.max(0, ...labList.map((lab) => getLabNumber(lab) ?? 0)) + 1;
   const maxNewDifficulty = Math.min(MAX_LAB_DIFFICULTY, remainingPoints);
 
   const openCreateDialog = () => {
-    if (readOnly) return;
+    if (labListLocked) return;
     if (labList.length >= MAX_LABS) {
       alert(t("Maximum of 14 labs reached."));
       return;
@@ -82,7 +82,7 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
       setCreateError("Enter a lab title.");
       return;
     }
-    if (readOnly || labList.length >= MAX_LABS || remainingPoints <= 0 ||
+    if (labListLocked || labList.length >= MAX_LABS || remainingPoints <= 0 ||
         !Number.isInteger(difficulty) || difficulty < 1 ||
         difficulty > MAX_LAB_DIFFICULTY || difficulty > remainingPoints) {
       setCreateError(`Difficulty must be a whole number from 1 to ${maxNewDifficulty}.`);
@@ -113,7 +113,6 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
   };
 
   const saveEdit = async (id, updatedLab) => {
-    if (readOnly) return;
     if (!updatedLab.title.trim() || !Number.isInteger(updatedLab.difficulty) ||
         updatedLab.difficulty < 1 || updatedLab.difficulty > MAX_LAB_DIFFICULTY) {
       alert(t("Enter a lab title and a difficulty from 1 to 5."));
@@ -137,13 +136,12 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
   };
 
   const deleteLab = async (id) => {
-    if (readOnly) return;
+    if (labListLocked) return;
     const result = await deleteLabRequest(id);
     if (!result.ok) alert(t(result.message));
   };
 
   const addFiles = async (id, files) => {
-    if (readOnly) return;
     for (const file of files) {
       const result = await uploadLabAttachment(id, file);
       if (!result.ok) {
@@ -154,7 +152,6 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
   };
 
   const removeFile = async (id, fileIndex) => {
-    if (readOnly) return;
     const file = labList.find((lab) => lab.id === id)?.attachments?.[fileIndex];
     if (!file) return;
     const result = await deleteLabAttachment(id, file.id);
@@ -166,13 +163,13 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
       <div className="lab-header" ref={assignmentsRef} tabIndex={-1}>
         <h2>{t("Labs for {0} — midterm {1}", groupId, activeMidterm)}</h2>
         <button className="add-lab-btn" onClick={openCreateDialog}
-          disabled={readOnly || labList.length >= MAX_LABS || remainingPoints <= 0}>
+          disabled={labListLocked || labList.length >= MAX_LABS || remainingPoints <= 0}>
           {t("+ Add Lab")}
         </button>
       </div>
       <MidtermControls offeringId={offeringId} onNavigateToMissing={onNavigateToMissing} />
 
-      {readOnly && <p className="placement-meta">{t("Lab assignments are read-only because a lab group has finished this midterm. Each teacher can still complete grading for their unfinished groups.")}</p>}
+      {labListLocked && <p className="placement-meta">{t("A lab group has finished this midterm. You can edit existing labs. Adding and deleting labs is locked.")}</p>}
       <div className="lab-list">
         {visibleLabs.map((lab) => (
           <LabCard
@@ -188,7 +185,7 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
             maxDifficulty={Math.min(MAX_LAB_DIFFICULTY, MIDTERM_LAB_POINTS - getMidtermLabPoints(
               labList.filter((item) => item.id !== lab.id), activeMidterm
             ))}
-            readOnly={readOnly}
+            deleteDisabled={labListLocked || lab.hasLockedAttendance}
           />
         ))}
       </div>
@@ -261,12 +258,19 @@ export default function TeacherLabManager({ offeringId, groupId, onNavigateToMis
   );
 }
 
-function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFiles, onRemoveFile, maxDifficulty, readOnly }) {
+function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFiles, onRemoveFile, maxDifficulty, deleteDisabled }) {
   const { t } = usePreferences();
   const [tempTitle, setTempTitle] = useState(getEditableLabTitle(lab));
   const [tempDesc, setTempDesc] = useState(lab.description);
   const [tempDifficulty, setTempDifficulty] = useState(lab.difficulty ?? 3);
   const fileInputRef = useRef(null);
+
+  const startEditing = () => {
+    setTempTitle(getEditableLabTitle(lab));
+    setTempDesc(lab.description);
+    setTempDifficulty(lab.difficulty ?? 3);
+    onEdit();
+  };
 
   return (
     <div className="lab-card">
@@ -284,30 +288,30 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
                 {lab.attachments.map((file, index) => (
                   <li key={`${file.name}-${index}`}>
                     <AttachmentLinks file={file} />
-                    {!readOnly && <button type="button" aria-label={t("Remove {0}", file.name)}
-                      onClick={() => onRemoveFile(lab.id, index)}>×</button>}
+                    <button type="button" aria-label={t("Remove {0}", file.name)}
+                      onClick={() => onRemoveFile(lab.id, index)}>×</button>
                   </li>
                 ))}
               </ul>
             )}
-            {!readOnly && <>
-              <input ref={fileInputRef} className="lab-hidden-input" type="file" multiple
-                aria-label={t("Attach files to {0}", getLabTitle(lab, t))}
-                onChange={(event) => {
-                  onAddFiles(lab.id, Array.from(event.target.files ?? []));
-                  event.target.value = "";
-                }} />
-              <button type="button" className="upload-btn" onClick={() => fileInputRef.current?.click()}>
-                {t("Attach files")}
-              </button>
-            </>}
+            <input ref={fileInputRef} className="lab-hidden-input" type="file" multiple
+              aria-label={t("Attach files to {0}", getLabTitle(lab, t))}
+              onChange={(event) => {
+                onAddFiles(lab.id, Array.from(event.target.files ?? []));
+                event.target.value = "";
+              }} />
+            <button type="button" className="upload-btn" onClick={() => fileInputRef.current?.click()}>
+              {t("Attach files")}
+            </button>
           </div>
 
           <div className="lab-actions">
-            <button className="icon-btn" aria-label={t("Edit")} onClick={onEdit} disabled={readOnly}>
+            <button className="icon-btn" aria-label={t("Edit")} onClick={startEditing}>
               ✏️
             </button>
-            <button className="icon-btn delete" aria-label={t("Delete")} onClick={() => onDelete(lab.id)} disabled={readOnly}>
+            <button className="icon-btn delete" aria-label={t("Delete")} onClick={() => onDelete(lab.id)}
+              disabled={deleteDisabled}
+              title={lab.hasLockedAttendance ? t("A locked lab cannot be deleted.") : undefined}>
               🗑️
             </button>
           </div>
@@ -341,7 +345,7 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
 
           <label className="lab-field">
             {t("Attach files")}
-            <input type="file" multiple disabled={readOnly}
+            <input type="file" multiple
               onChange={(event) => {
                 onAddFiles(lab.id, Array.from(event.target.files ?? []));
                 event.target.value = "";
@@ -351,7 +355,7 @@ function LabCard({ lab, isEditing, onEdit, onCancel, onSave, onDelete, onAddFile
             {(lab.attachments ?? []).map((file, index) => (
               <li key={file.id}>
                 <AttachmentLinks file={file} />
-                <button type="button" disabled={readOnly} aria-label={t("Remove {0}", file.name)}
+                <button type="button" aria-label={t("Remove {0}", file.name)}
                   onClick={() => onRemoveFile(lab.id, index)}>×</button>
               </li>
             ))}

@@ -34,6 +34,10 @@ Signup infers the role from the university email: `name.tt319-2@polytechnic.am` 
 
 For existing installations, run `npm run db:migrate -- --file 009_verified_teacher_access.mysql.sql` to release previously pending, verified teacher accounts. Restart the API and Vite after updating. File previews support PDF, common images, and text; other formats remain downloadable.
 
+Existing databases need the attendance and grade lock migrations (`010_lab_attendance.mysql.sql` and `012_lock_lab_grades.mysql.sql`) before starting the updated API.
+
+Apply `npm run db:migrate -- --file 011_edit_finished_lab_assignments.mysql.sql` with a MySQL account allowed to create triggers to enable edits to existing labs in finished midterms.
+
 Run `node scripts/check-signup-placement.js` for rollback-only signup/placement database regression checks.
 
 Lab attachments are stored under `server/storage/uploads` and are excluded from Git. Back up this directory with the database when preserving uploaded materials. For production, configure institutional SMTP, serve the frontend and API on the same HTTPS origin, set `NODE_ENV=production`, and choose durable private file storage.

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import "./MidtermControls.css";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
-import { getLabTitle, getMidtermLabPoints, MIDTERM_LAB_POINTS } from "../../data/labData.js";
+import { getLabNumber, getMidtermLabPoints, MIDTERM_LAB_POINTS } from "../../data/labData.js";
 import { usePreferences } from "../../i18n/preferences.js";
 
 export default function MidtermControls({ offeringId, onNavigateToMissing }) {
@@ -78,7 +78,7 @@ export default function MidtermControls({ offeringId, onNavigateToMissing }) {
           {active === 1
             ? t("This will finish Midterm 1 for your assigned lab groups and open Midterm 2 for you.")
             : t("This will finish Midterm 2 for your assigned lab groups.")}
-          {" "}{t("Your groups’ results will become read-only. Other teachers can continue grading their groups. Shared lab assignments will also become read-only to protect finalized results.")}
+          {" "}{t("Your groups’ results will become read-only. Other teachers can continue grading their groups. You can still edit existing lab assignments.")}
         </p>
         {!readiness.ok && <p>{t("Complete the items below, then return to this button to review again.")}</p>}
         {!readiness.pointsReady && (
@@ -97,7 +97,7 @@ export default function MidtermControls({ offeringId, onNavigateToMissing }) {
               {student.issues.map((issue) => {
                 const lab = labs.find((item) => item.id === issue.labId);
                 const label = lab
-                  ? t(issue.field === "grade" ? "{0} — grade" : "{0} — attendance", getLabTitle(lab, t))
+                  ? t(issue.field === "grade" ? "{0} — grade" : "{0} — attendance", t("Lab {0}", getLabNumber(lab)))
                   : t(issue.label);
                 return (
                   <li key={`${issue.field}-${issue.labId ?? "exam"}`}>

@@ -123,6 +123,12 @@ router.get("/bootstrap", async (request, response) => {
     `SELECT l.subject_group_offering_id AS offeringId, lg.code AS labGroupId, l.midterm_no AS midtermNo
      FROM lab_group_midterm_locks l JOIN lab_groups lg ON lg.id = l.lab_group_id`
   );
+  const [attendanceLocks] = await pool.query(
+    `SELECT al.lab_assignment_id AS labId, lg.code AS labGroupId,
+            la.subject_group_offering_id AS offeringId
+     FROM lab_attendance_locks al JOIN lab_groups lg ON lg.id = al.lab_group_id
+     JOIN lab_assignments la ON la.id = al.lab_assignment_id`
+  );
   const [labRows] = await pool.query(
     `SELECT la.id, la.subject_group_offering_id AS subjectOfferingId,
             la.midterm_no AS midtermNo, la.lab_number AS number, la.title,
@@ -135,7 +141,8 @@ router.get("/bootstrap", async (request, response) => {
   );
   const [labResultRows] = await pool.query(
     `SELECT slr.student_subject_enrollment_id AS enrollmentId,
-            slr.lab_assignment_id AS labId, slr.grade, slr.attendance
+            slr.lab_assignment_id AS labId, slr.grade, slr.attendance,
+            slr.attendance_locked_at AS attendanceLockedAt, slr.made_up_at AS madeUpAt
      FROM student_lab_results slr`
   );
   const [examRows] = await pool.query(
@@ -239,6 +246,7 @@ router.get("/bootstrap", async (request, response) => {
     const mappedLab = {
       ...lab,
       difficulty: Number(lab.difficulty),
+      hasLockedAttendance: attendanceLocks.some((lock) => lock.labId === lab.id),
       attachments: attachmentRows
         .filter((attachment) => attachment.labId === lab.id)
         .map(({ id, name }) => ({ id, name })),
@@ -287,7 +295,8 @@ router.get("/bootstrap", async (request, response) => {
     if (!row || !lab) continue;
     row.labs[lab.id] = {
       grade: result.grade == null ? "empty" : Number(result.grade),
-      attendance: result.attendance === "UNMARKED" ? "empty" : result.attendance.toLowerCase(),
+      attendance: result.madeUpAt ? "madeUp" : result.attendance === "UNMARKED" ? "empty" : result.attendance.toLowerCase(),
+      attendanceLocked: Boolean(result.attendanceLockedAt),
     };
   }
   for (const result of examRows) {
@@ -305,6 +314,14 @@ router.get("/bootstrap", async (request, response) => {
           )
         )
       : assignmentRowsNormalized;
+  const attendanceLocksByLab = {};
+  if (account.role === "teacher") {
+    for (const lock of attendanceLocks) {
+      if (!visibleAssignments.some((a) => a.subjectOfferingId === lock.offeringId && a.labGroupId === lock.labGroupId)) continue;
+      attendanceLocksByLab[lock.labId] ??= [];
+      attendanceLocksByLab[lock.labId].push(lock.labGroupId);
+    }
+  }
   const visibleEnrollments = account.role === "student"
     ? enrollments.filter((item) => profileRows[0] && item.studentId === profileRows[0].id)
     : account.role === "teacher"
@@ -375,6 +392,7 @@ router.get("/bootstrap", async (request, response) => {
     midterms,
     midtermsByOffering,
     midtermsByLabGroup,
+    attendanceLocksByLab,
     assignmentMidtermsByOffering,
     maxStudentsPerLab: MAX_STUDENTS_PER_LAB,
     subjectNames: Object.fromEntries(subjectNames),
@@ -820,11 +838,10 @@ router.patch("/teacher/labs/:id", requireRole("teacher"), async (request, respon
   if (!labId || validation.error) return response.status(400).json({ error: validation.error || "Invalid lab." });
   const connection = await pool.getConnection();
   try {
-    await connection.beginTransaction();
     const teacherId = await getTeacherId(connection, request.user.id);
+    await connection.beginTransaction();
     const [labs] = await connection.execute(
-      `SELECT la.id, la.subject_group_offering_id AS offeringId, la.midterm_no AS midtermNo,
-              la.max_grade AS oldDifficulty
+      `SELECT la.subject_group_offering_id AS offeringId, la.midterm_no AS midtermNo
        FROM lab_assignments la
        JOIN teacher_subject_assignments tsa ON tsa.subject_group_offering_id = la.subject_group_offering_id
        WHERE la.id = ? AND tsa.teacher_id = ? LIMIT 1 FOR UPDATE`,
@@ -835,14 +852,11 @@ router.patch("/teacher/labs/:id", requireRole("teacher"), async (request, respon
       return response.status(404).json({ error: "Assigned lab not found." });
     }
     const lab = labs[0];
-    const [midterms] = await connection.execute(
-      "SELECT status FROM offering_midterms WHERE subject_group_offering_id = ? AND midterm_no = ? FOR UPDATE",
+    // Serialize point changes within the same midterm before reading its total.
+    await connection.execute(
+      "SELECT midterm_no FROM offering_midterms WHERE subject_group_offering_id = ? AND midterm_no = ? FOR UPDATE",
       [lab.offeringId, lab.midtermNo]
     );
-    if (midterms[0]?.status !== "OPEN") {
-      await connection.rollback();
-      return response.status(409).json({ error: "This midterm is locked." });
-    }
     const [sumRows] = await connection.execute(
       `SELECT COALESCE(SUM(max_grade), 0) AS points FROM lab_assignments
        WHERE subject_group_offering_id = ? AND midterm_no = ? AND id <> ?`,
@@ -892,6 +906,14 @@ router.delete("/teacher/labs/:id", requireRole("teacher"), async (request, respo
       await connection.rollback();
       return response.status(409).json({ error: "This midterm is locked." });
     }
+    const [attendanceLocks] = await connection.execute(
+      "SELECT lab_assignment_id FROM lab_attendance_locks WHERE lab_assignment_id = ? LIMIT 1 FOR SHARE",
+      [labId]
+    );
+    if (attendanceLocks.length) {
+      await connection.rollback();
+      return response.status(409).json({ error: "A locked lab cannot be deleted." });
+    }
     const [attachments] = await connection.execute(
       "SELECT storage_name AS storageName FROM lab_attachments WHERE lab_assignment_id = ?",
       [labId]
@@ -938,9 +960,6 @@ router.post("/teacher/labs/:id/attachments", requireRole("teacher"), (request, r
         const [rows] = await pool.execute(
           `SELECT la.id
            FROM lab_assignments la
-           JOIN offering_midterms om
-             ON om.subject_group_offering_id = la.subject_group_offering_id
-            AND om.midterm_no = la.midterm_no AND om.status = 'OPEN'
            JOIN teacher_subject_assignments tsa
              ON tsa.subject_group_offering_id = la.subject_group_offering_id
             AND tsa.teacher_id = (SELECT id FROM teachers WHERE user_account_id = ?)
@@ -949,7 +968,7 @@ router.post("/teacher/labs/:id/attachments", requireRole("teacher"), (request, r
         );
         if (!rows.length) {
           await removeStoredFile(request.file.path);
-          return response.status(404).json({ error: "Open lab assignment not found in your offerings." });
+          return response.status(404).json({ error: "Assigned lab not found." });
         }
         const [result] = await pool.execute(
           `INSERT INTO lab_attachments
@@ -976,16 +995,13 @@ router.delete("/teacher/labs/:labId/attachments/:attachmentId", requireRole("tea
     `SELECT a.storage_name AS storageName
      FROM lab_attachments a
      JOIN lab_assignments la ON la.id = a.lab_assignment_id
-     JOIN offering_midterms om
-       ON om.subject_group_offering_id = la.subject_group_offering_id
-      AND om.midterm_no = la.midterm_no AND om.status = 'OPEN'
      JOIN teacher_subject_assignments tsa
        ON tsa.subject_group_offering_id = la.subject_group_offering_id
       AND tsa.teacher_id = (SELECT id FROM teachers WHERE user_account_id = ?)
      WHERE a.id = ? AND a.lab_assignment_id = ?`,
     [request.user.id, attachmentId, labId]
   );
-  if (!rows.length) return response.status(404).json({ error: "Attachment not found in your open lab." });
+  if (!rows.length) return response.status(404).json({ error: "Attachment not found in your lab." });
   await pool.execute("DELETE FROM lab_attachments WHERE id = ?", [attachmentId]);
   try {
     await removeStoredFile(join(uploadDirectory, rows[0].storageName));
@@ -1055,63 +1071,216 @@ router.get(["/labs/attachments/:id/download", "/labs/attachments/:id/view"], asy
   );
 });
 
-router.put("/teacher/lab-results", requireRole("teacher"), async (request, response) => {
+const attendanceMarks = new Map([
+  ["present", "PRESENT"], ["absent", "ABSENT"], ["excused", "EXCUSED"], ["empty", "UNMARKED"],
+]);
+
+function labWrite(write) {
+  return async (request, response) => {
+    const connection = await pool.getConnection();
+    try {
+      // Read the latest roster and lock state after acquiring the assignment and midterm locks.
+      await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+      await connection.beginTransaction();
+      const rejection = await write(connection, request);
+      if (rejection) {
+        await connection.rollback();
+        return response.status(rejection.status).json({ error: rejection.error });
+      }
+      await connection.commit();
+      return response.json({ success: true });
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  };
+}
+
+async function getAssignedLab(connection, { labId, teacherId, enrollmentId, groupCode }) {
+  const scope = enrollmentId
+    ? `JOIN student_subject_enrollments e ON e.id = ?
+         AND e.subject_group_offering_id = la.subject_group_offering_id AND e.lab_group_id = tsa.lab_group_id`
+    : "JOIN lab_groups lg ON lg.code = ? AND lg.id = tsa.lab_group_id";
+  const [[lab]] = await connection.execute(
+    `SELECT la.id, la.max_grade AS maxGrade, la.midterm_no AS midtermNo, la.lab_number AS labNumber,
+            la.subject_group_offering_id AS offeringId, tsa.lab_group_id AS groupId, om.status
+     FROM lab_assignments la
+     JOIN teacher_subject_assignments tsa ON tsa.subject_group_offering_id = la.subject_group_offering_id
+     ${scope}
+     JOIN offering_midterms om ON om.subject_group_offering_id = la.subject_group_offering_id
+       AND om.midterm_no = la.midterm_no
+     WHERE la.id = ? AND tsa.teacher_id = ? FOR UPDATE`,
+    [enrollmentId ?? groupCode, labId, teacherId]
+  );
+  return lab;
+}
+
+async function isLabMidtermFinished(connection, lab) {
+  if (lab.status !== "OPEN") return true;
+  const [locks] = await connection.execute(
+    `SELECT lab_group_id FROM lab_group_midterm_locks
+     WHERE subject_group_offering_id = ? AND lab_group_id = ? AND midterm_no = ?`,
+    [lab.offeringId, lab.groupId, lab.midtermNo]
+  );
+  return locks.length > 0;
+}
+
+async function isLabAttendanceLocked(connection, lab) {
+  const [locks] = await connection.execute(
+    "SELECT lab_assignment_id FROM lab_attendance_locks WHERE lab_assignment_id = ? AND lab_group_id = ?",
+    [lab.id, lab.groupId]
+  );
+  return locks.length > 0;
+}
+
+async function hasEarlierOpenAttendance(connection, lab) {
+  const [earlier] = await connection.execute(
+    `SELECT prior.id FROM lab_assignments prior
+     JOIN offering_midterms om ON om.subject_group_offering_id = prior.subject_group_offering_id
+       AND om.midterm_no = prior.midterm_no
+     LEFT JOIN lab_group_midterm_locks ml ON ml.subject_group_offering_id = prior.subject_group_offering_id
+       AND ml.midterm_no = prior.midterm_no AND ml.lab_group_id = ?
+     LEFT JOIN lab_attendance_locks al ON al.lab_assignment_id = prior.id AND al.lab_group_id = ?
+     WHERE prior.subject_group_offering_id = ?
+       AND (prior.midterm_no < ? OR (prior.midterm_no = ? AND prior.lab_number < ?))
+       AND om.status = 'OPEN' AND ml.lab_group_id IS NULL AND al.lab_assignment_id IS NULL
+     LIMIT 1`,
+    [lab.groupId, lab.groupId, lab.offeringId, lab.midtermNo, lab.midtermNo, lab.labNumber]
+  );
+  return earlier.length > 0;
+}
+
+const earlierAttendanceError = "Lock the earlier lab first.";
+
+router.put("/teacher/lab-results", requireRole("teacher"), labWrite(async (connection, request) => {
   const enrollmentId = toId(request.body.enrollmentId);
   const labId = toId(request.body.labId);
-  const attendanceMap = { present: "PRESENT", absent: "ABSENT", excused: "EXCUSED", empty: "UNMARKED" };
-  const attendance = attendanceMap[request.body.attendance];
-  const grade = request.body.grade === null ? null : Number(request.body.grade);
-  if (!enrollmentId || !labId || !attendance ||
-      (grade !== null && (!Number.isInteger(grade) || grade < 0))) {
-    return response.status(400).json({ error: "Provide a valid enrollment, lab, grade, and attendance." });
+  const writesAttendance = Object.hasOwn(request.body, "attendance");
+  const writesGrade = Object.hasOwn(request.body, "grade");
+  const attendance = attendanceMarks.get(request.body.attendance);
+  const grade = request.body.grade;
+  if (!enrollmentId || !labId || (!writesAttendance && !writesGrade) || (writesAttendance && !attendance) ||
+      (writesGrade && grade !== null && (!Number.isInteger(grade) || grade < 0))) {
+    return { status: 400, error: "Provide a valid enrollment, lab, grade, or attendance mark." };
   }
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-    const teacherId = await getTeacherId(connection, request.user.id);
-    const [rows] = await connection.execute(
-      `SELECT la.max_grade AS maxGrade, la.midterm_no AS midtermNo,
-              la.subject_group_offering_id AS offeringId
-       FROM lab_assignments la
-       JOIN student_subject_enrollments sse
-         ON sse.id = ? AND sse.subject_group_offering_id = la.subject_group_offering_id
-       JOIN teacher_subject_assignments tsa
-         ON tsa.subject_group_offering_id = la.subject_group_offering_id
-        AND tsa.lab_group_id = sse.lab_group_id AND tsa.teacher_id = ?
-       WHERE la.id = ? FOR UPDATE`,
-      [enrollmentId, teacherId, labId]
-    );
-    if (!rows.length) {
-      await connection.rollback();
-      return response.status(404).json({ error: "Lab or enrollment is not assigned to you." });
+
+  const teacherId = await getTeacherId(connection, request.user.id);
+  const lab = await getAssignedLab(connection, { labId, teacherId, enrollmentId });
+  if (!lab) return { status: 404, error: "Lab or enrollment is not assigned to you." };
+  if (writesGrade && grade > lab.maxGrade) return { status: 400, error: `Grade cannot exceed ${lab.maxGrade}.` };
+  if (await isLabMidtermFinished(connection, lab)) return { status: 409, error: "This midterm is locked." };
+
+  const [[existing]] = await connection.execute(
+    `SELECT attendance, grade, attendance_locked_at AS lockedAt, made_up_at AS madeUpAt
+     FROM student_lab_results WHERE lab_assignment_id = ? AND student_subject_enrollment_id = ?`,
+    [labId, enrollmentId]
+  );
+  const currentAttendance = existing?.attendance ?? "UNMARKED";
+  const groupLocked = await isLabAttendanceLocked(connection, lab);
+  if (writesAttendance) {
+    if (existing?.lockedAt || (groupLocked && (currentAttendance !== "UNMARKED" || attendance === "UNMARKED"))) {
+      return { status: 409, error: "This attendance is locked." };
     }
-    if (grade !== null && grade > Number(rows[0].maxGrade)) {
-      await connection.rollback();
-      return response.status(400).json({ error: `Grade cannot exceed ${rows[0].maxGrade}.` });
+    if (!groupLocked && await hasEarlierOpenAttendance(connection, lab)) {
+      return { status: 409, error: earlierAttendanceError };
     }
-    const [midterms] = await connection.execute(
-      "SELECT status FROM offering_midterms WHERE subject_group_offering_id = ? AND midterm_no = ? FOR UPDATE",
-      [rows[0].offeringId, rows[0].midtermNo]
-    );
-    if (midterms[0]?.status !== "OPEN") {
-      await connection.rollback();
-      return response.status(409).json({ error: "This midterm is locked." });
-    }
-    await connection.execute(
-      `INSERT INTO student_lab_results (lab_assignment_id, student_subject_enrollment_id, attendance, grade)
-       VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE attendance = VALUES(attendance), grade = VALUES(grade)`,
-      [labId, enrollmentId, attendance, grade]
-    );
-    await connection.commit();
-    return response.json({ success: true });
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
   }
-});
+
+  const finalAttendance = writesAttendance ? attendance : currentAttendance;
+  const gradeLocked = groupLocked || Boolean(existing?.lockedAt);
+  if (writesGrade) {
+    if (finalAttendance === "ABSENT" && !existing?.madeUpAt && grade !== null) {
+      return { status: 409, error: "Record the make-up before grading an absent student." };
+    }
+    if (gradeLocked && (existing?.grade != null || grade === null ||
+        finalAttendance === "UNMARKED" || (finalAttendance === "ABSENT" && !existing?.madeUpAt))) {
+      return { status: 409, error: "This lab grade is locked." };
+    }
+  }
+
+  // Changing a draft mark to absent clears its draft grade. Finalized grades stay on record.
+  const clearDraftGrade = writesAttendance && attendance === "ABSENT" && !gradeLocked;
+  const stampResult = groupLocked && !existing?.lockedAt && (writesAttendance || writesGrade);
+  const finalGrade = clearDraftGrade ? null : writesGrade ? grade : existing?.grade ?? null;
+  await connection.execute(
+    `INSERT INTO student_lab_results
+       (lab_assignment_id, student_subject_enrollment_id, attendance, grade, attendance_locked_at)
+     VALUES (?, ?, ?, ?, IF(?, UTC_TIMESTAMP(), NULL))
+     ON DUPLICATE KEY UPDATE attendance = VALUES(attendance), grade = VALUES(grade),
+       attendance_locked_at = COALESCE(attendance_locked_at, VALUES(attendance_locked_at))`,
+    [labId, enrollmentId, finalAttendance, finalGrade, stampResult]
+  );
+}));
+
+router.post("/teacher/labs/:labId/attendance-lock", requireRole("teacher"), labWrite(async (connection, request) => {
+  const labId = toId(request.params.labId);
+  const groupCode = request.body.labGroupId;
+  if (!labId || typeof groupCode !== "string" || !groupCode) {
+    return { status: 400, error: "Choose a valid lab and subgroup." };
+  }
+
+  const teacherId = await getTeacherId(connection, request.user.id);
+  const lab = await getAssignedLab(connection, { labId, teacherId, groupCode });
+  if (!lab) return { status: 404, error: "Lab or subgroup is not assigned to you." };
+  if (await isLabMidtermFinished(connection, lab)) return { status: 409, error: "This midterm is locked." };
+  if (await isLabAttendanceLocked(connection, lab)) return;
+  if (await hasEarlierOpenAttendance(connection, lab)) return { status: 409, error: earlierAttendanceError };
+
+  const [[roster]] = await connection.execute(
+    `SELECT COUNT(*) AS count, SUM(slr.id IS NULL) AS unmarked,
+            SUM((slr.attendance <> 'ABSENT' OR slr.made_up_at IS NOT NULL) AND slr.grade IS NULL) AS ungraded
+     FROM student_subject_enrollments e
+     LEFT JOIN student_lab_results slr ON slr.student_subject_enrollment_id = e.id
+       AND slr.lab_assignment_id = ? AND slr.attendance <> 'UNMARKED'
+     WHERE e.subject_group_offering_id = ? AND e.lab_group_id = ?`,
+    [labId, lab.offeringId, lab.groupId]
+  );
+  if (!Number(roster.count) || Number(roster.unmarked)) {
+    return { status: 409, error: "Mark attendance for every student before locking." };
+  }
+
+  if (Number(roster.ungraded)) {
+    return { status: 409, error: "Grade every student who attended before locking the lab." };
+  }
+
+  await connection.execute(
+    "INSERT INTO lab_attendance_locks (lab_assignment_id, lab_group_id) VALUES (?, ?)",
+    [labId, lab.groupId]
+  );
+  await connection.execute(
+    `UPDATE student_lab_results slr
+     JOIN student_subject_enrollments e ON e.id = slr.student_subject_enrollment_id
+     JOIN lab_attendance_locks al ON al.lab_assignment_id = slr.lab_assignment_id AND al.lab_group_id = e.lab_group_id
+     SET slr.attendance_locked_at = al.locked_at
+     WHERE slr.lab_assignment_id = ? AND e.subject_group_offering_id = ? AND e.lab_group_id = ?
+       AND slr.attendance <> 'UNMARKED' AND slr.attendance_locked_at IS NULL`,
+    [labId, lab.offeringId, lab.groupId]
+  );
+}));
+
+router.post("/teacher/lab-results/make-up", requireRole("teacher"), labWrite(async (connection, request) => {
+  const enrollmentId = toId(request.body.enrollmentId);
+  const labId = toId(request.body.labId);
+  if (!enrollmentId || !labId) return { status: 400, error: "Choose a valid enrollment and lab." };
+
+  const teacherId = await getTeacherId(connection, request.user.id);
+  const lab = await getAssignedLab(connection, { labId, teacherId, enrollmentId });
+  if (!lab) return { status: 404, error: "Lab or enrollment is not assigned to you." };
+  if (await isLabMidtermFinished(connection, lab)) return { status: 409, error: "This midterm is locked." };
+
+  const groupLocked = await isLabAttendanceLocked(connection, lab);
+  const [result] = await connection.execute(
+    `UPDATE student_lab_results
+     SET attendance_locked_at = COALESCE(attendance_locked_at, UTC_TIMESTAMP()),
+         made_up_at = COALESCE(made_up_at, UTC_TIMESTAMP())
+     WHERE lab_assignment_id = ? AND student_subject_enrollment_id = ? AND attendance = 'ABSENT'
+       AND (attendance_locked_at IS NOT NULL OR ?)`,
+    [labId, enrollmentId, groupLocked]
+  );
+  if (!result.affectedRows) return { status: 409, error: "Only a locked absence can be marked as made up." };
+}));
 
 router.put("/teacher/exam-results", requireRole("teacher"), async (request, response) => {
   const enrollmentId = toId(request.body.enrollmentId);
@@ -1238,7 +1407,8 @@ router.post("/teacher/offerings/:offeringId/midterms/:midtermNo/lock", requireRo
              ON slr.lab_assignment_id = la.id
             AND slr.student_subject_enrollment_id = sse.id
            WHERE la.subject_group_offering_id = ? AND la.midterm_no = ?
-             AND (slr.grade IS NULL OR slr.attendance = 'UNMARKED')
+             AND (slr.id IS NULL OR slr.attendance = 'UNMARKED'
+               OR (slr.grade IS NULL AND (slr.attendance <> 'ABSENT' OR slr.made_up_at IS NOT NULL)))
          )
        )`,
       [midtermNo, offeringId, teacherId, offeringId, midtermNo]

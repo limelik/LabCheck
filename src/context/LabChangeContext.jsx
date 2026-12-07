@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./AuthContext.jsx";
 import { apiRequest } from "../lib/api.js";
 import { getMidtermLabPoints, MIDTERM_LAB_POINTS } from "../data/labData.js";
@@ -23,7 +23,9 @@ export function LabChangeProvider({ children }) {
   const [loadError, setLoadError] = useState("");
   const [activeMidterms, setActiveMidterms] = useState({});
 
+  const refreshVersion = useRef(0);
   const refresh = useCallback(async ({ background = false } = {}) => {
+    const version = ++refreshVersion.current;
     if (!user) {
       setData(null);
       setLoading(false);
@@ -34,12 +36,12 @@ export function LabChangeProvider({ children }) {
     setLoadError("");
     try {
       const result = await apiRequest("/api/bootstrap");
-      setData(result);
+      if (version === refreshVersion.current) setData(result);
     } catch (error) {
-      setLoadError(error.message || "Could not load LabCheck data.");
+      if (version === refreshVersion.current) setLoadError(error.message || "Could not load LabCheck data.");
       throw error;
     } finally {
-      setLoading(false);
+      if (version === refreshVersion.current) setLoading(false);
     }
   }, [user]);
 
@@ -268,9 +270,10 @@ export function LabChangeProvider({ children }) {
       const row = rows.find((student) => student.id === enrollment.studentId);
       return !row || !midtermLabs.every((lab) => {
         const result = row.labs?.[lab.id];
+        if (result?.attendance === "absent") return true;
         return Number.isInteger(result?.grade) && result.grade >= 0 &&
           result.grade <= lab.difficulty &&
-          ["present", "absent", "excused"].includes(result.attendance);
+          ["present", "excused", "madeUp"].includes(result.attendance);
       }) || !Number.isInteger(row.examScores?.[midtermNo]) ||
         row.examScores[midtermNo] < 0 || row.examScores[midtermNo] > 4;
     });
@@ -332,6 +335,14 @@ export function LabChangeProvider({ children }) {
   );
   const saveLabResult = useCallback(
     (details) => mutate("/api/teacher/lab-results", "PUT", details),
+    [mutate]
+  );
+  const lockLabAttendance = useCallback(
+    (labId, labGroupId) => mutate(`/api/teacher/labs/${labId}/attendance-lock`, "POST", { labGroupId }),
+    [mutate]
+  );
+  const markLabMadeUp = useCallback(
+    (details) => mutate("/api/teacher/lab-results/make-up", "POST", details),
     [mutate]
   );
   const saveExamResult = useCallback(
@@ -454,6 +465,9 @@ export function LabChangeProvider({ children }) {
     saveLab,
     deleteLab,
     saveLabResult,
+    lockLabAttendance,
+    markLabMadeUp,
+    attendanceLocksByLab: data?.attendanceLocksByLab ?? EMPTY_OBJECT,
     saveExamResult,
     uploadLabAttachment,
     deleteLabAttachment,

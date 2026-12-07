@@ -9,10 +9,11 @@ export function getMidtermReadiness({ labs, midtermNo, enrollments, rows, studen
     const issues = midtermLabs.flatMap((lab) => {
       const result = row?.labs?.[lab.id];
       const missing = [];
-      if (!Number.isInteger(result?.grade) || result.grade < 0 || result.grade > lab.difficulty) {
+      if (result?.attendance !== 'absent' &&
+          (!Number.isInteger(result?.grade) || result.grade < 0 || result.grade > lab.difficulty)) {
         missing.push({ field: 'grade', labId: lab.id, label: `${getLabTitle(lab)} — grade` });
       }
-      if (!['present', 'absent', 'excused'].includes(result?.attendance)) {
+      if (!['present', 'absent', 'excused', 'madeUp'].includes(result?.attendance)) {
         missing.push({ field: 'attendance', labId: lab.id, label: `${getLabTitle(lab)} — attendance` });
       }
       return missing;
