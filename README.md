@@ -27,7 +27,8 @@ Vite proxies `/api` requests to the local API. The signup form accepts `@polytec
 - Signup, Mailpit/SMTP email verification, verification-code resend, login/logout, and email password reset.
 - Admin review of verified student and teacher signup requests, subject offerings, teacher coverage, and offering activation.
 - Student lab-change requests and teacher approval/rejection with group-capacity checks.
-- Teacher lab creation/edit/delete, persisted file attachments (10 MB each), student lab grades, attendance, exam scores, and midterm locking.
+- Teacher lab creation/edit/delete, persisted file attachments (10 MB each), student lab grades, attendance, and midterm locking.
+- Group-scoped final exam grading and release, student course results out of 100, and Excel export.
 - Role-filtered bootstrap data for student, teacher, and admin dashboards.
 
 Signup infers the role from the university email: `name.tt319-2@polytechnic.am` is a student in `TT319`; addresses without an academic code are teachers. Both roles can log in after email verification without administrator approval. Unknown academic groups are rejected. New students are enrolled automatically into active, unlocked offerings. Before grading or placement requests begin, students are sorted by surname into groups of at most 16; afterward, existing placements are preserved and newcomers fill available unlocked groups.
@@ -37,6 +38,10 @@ For existing installations, run `npm run db:migrate -- --file 009_verified_teach
 Existing databases need the attendance and grade lock migrations (`010_lab_attendance.mysql.sql` and `012_lock_lab_grades.mysql.sql`) before starting the updated API.
 
 Apply `npm run db:migrate -- --file 011_edit_finished_lab_assignments.mysql.sql` with a MySQL account allowed to create triggers to enable edits to existing labs in finished midterms.
+
+For an existing database, apply `npm run db:migrate -- --file 013_final_exam_results.mysql.sql` after the earlier migrations, then restart the API. Use a database account allowed to create views, triggers, and stored routines. If the API uses a separate database account, grant it access to the new tables and view and permission to execute `assert_final_exam_ready`. Teachers can open **Final Exam** from **Progress Overview** after finishing Midterm 2 for the lab group.
+
+To try Final Exam on a local database after applying the migration, run `npm run seed:final-exam-demo`. Sign in as **Teacher** with `demo.teacher@polytechnic.am` and `demopass`, then select **Databases (Final Exam Demo)** → **EXAM-DEMO-1** → **Final Exam**. The three demo students have both midterms finished and are ready for final grading. The optional seed adds its own teacher, group, and roster. Running it again preserves any scores and release status from your previous demo.
 
 Run `node scripts/check-signup-placement.js` for rollback-only signup/placement database regression checks.
 

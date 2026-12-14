@@ -27,3 +27,4 @@
 .teacher-class-progress { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--accent-edge); }
 .teacher-class-progress p { margin: 0 0 0.65rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 600; }
 .teacher-class-groups { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.teacher-class-final-actions { margin-top: 0.85rem; }

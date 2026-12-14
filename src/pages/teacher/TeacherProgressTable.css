@@ -5,19 +5,8 @@
   font-size: 0.85rem;
 }
 
-.export-btn {
+.legend + .export-btn {
   margin-top: 1rem;
-  background: var(--accent);
-  color: white;
-  padding: 0.45rem 1rem;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
-  font-size: 0.9rem;
-}
-
-.export-btn:hover {
-  background: var(--accent-hover);
 }
 
 .status-box {

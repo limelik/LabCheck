@@ -386,7 +386,7 @@ function StudentRequestCard({ createLabChangeRequest, placement }) {
 
 function StudentProgressOverview({ labsByOffering, placements, teacherProgressByOffering }) {
   const { t } = usePreferences();
-  const { isFirstMidtermLockedForOffering } = useLabChange();
+  const { isFirstMidtermLockedForOffering, isLabGroupMidtermLocked } = useLabChange();
 
   return (
     <div className="student-panel">
@@ -398,7 +398,7 @@ function StudentProgressOverview({ labsByOffering, placements, teacherProgressBy
           .flatMap((section) => section.students)
           .find((row) => row.enrollmentId === placement.enrollment.id);
 
-        return midtermNumbers.map((midtermNo) => {
+        const midtermCards = midtermNumbers.map((midtermNo) => {
           const midtermLabs = subjectLabs.filter((lab) => (lab.midtermNo ?? 1) === midtermNo);
           const subjectProgress = teacherRow?.labs ?? {};
           const absences = midtermLabs.filter(
@@ -444,8 +444,46 @@ function StudentProgressOverview({ labsByOffering, placements, teacherProgressBy
             </div>
           );
         });
+        if (isLabGroupMidtermLocked(placement.offering.id, placement.enrollment.labGroupId, 2)) {
+          midtermCards.push(
+            <StudentCourseResult key={`${placement.enrollment.id}-course`}
+              subject={placement.subject.name} result={teacherRow?.courseResult} />
+          );
+        }
+        return midtermCards;
       })}
       <p className="legend">{t("Whole-number grades · 3+ outstanding absences: Not allowed · Each midterm has 16 lab points and a 4-point exam")}</p>
     </div>
+  );
+}
+
+function StudentCourseResult({ subject, result }) {
+  const { t } = usePreferences();
+  return (
+    <section className="student-card">
+      <h2>{t("{0} — Course Results", subject)}</h2>
+      {result?.releasedAt ? (
+        <table className="progress-table">
+          <thead>
+            <tr>
+              <th scope="col">{t("Midterm 1 (0–20)")}</th>
+              <th scope="col">{t("Midterm 2 (0–20)")}</th>
+              <th scope="col">{t("Final Exam (0–60)")}</th>
+              <th scope="col">{t("Course total (0–100)")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>{result.midterm1Points ?? "—"}</td>
+              <td>{result.midterm2Points ?? "—"}</td>
+              <td>{result.finalExamStatus === "ABSENT"
+                ? t("Absent ({0} / 60)", result.finalExamPoints)
+                : result.finalExamPoints ?? "—"}</td>
+              <td><strong>{result.coursePoints ?? "—"}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      ) : <p>{t("Final exam results are awaiting release.")}</p>}
+    </section>
   );
 }

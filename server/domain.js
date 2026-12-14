@@ -330,6 +330,28 @@ router.get("/bootstrap", async (request, response) => {
           assignment.labGroupId === item.labGroupId
         ))
       : enrollments;
+  if (account.role !== "admin" && visibleEnrollments.length) {
+    const [courseResults] = await pool.query(
+      `SELECT student_subject_enrollment_id AS enrollmentId, midterm_1_points AS midterm1Points,
+              midterm_2_points AS midterm2Points, final_exam_status AS finalExamStatus,
+              final_exam_points AS finalExamPoints, course_points AS coursePoints, released_at AS releasedAt
+       FROM student_course_results
+       WHERE student_subject_enrollment_id IN (?) AND (? = 'teacher' OR released_at IS NOT NULL)`,
+      [visibleEnrollments.map((enrollment) => enrollment.id), account.role]
+    );
+    for (const { enrollmentId, ...result } of courseResults) {
+      const row = progressByEnrollment.get(enrollmentId);
+      if (row) {
+        row.courseResult = {
+          ...result,
+          midterm1Points: result.midterm1Points === null ? null : Number(result.midterm1Points),
+          midterm2Points: result.midterm2Points === null ? null : Number(result.midterm2Points),
+          finalExamPoints: result.finalExamPoints === null ? null : Number(result.finalExamPoints),
+          coursePoints: result.coursePoints === null ? null : Number(result.coursePoints),
+        };
+      }
+    }
+  }
   const visibleStudentIds = new Set(visibleEnrollments.map((item) => item.studentId));
   const visibleStudents = account.role === "admin"
     ? students
@@ -1075,7 +1097,7 @@ const attendanceMarks = new Map([
   ["present", "PRESENT"], ["absent", "ABSENT"], ["excused", "EXCUSED"], ["empty", "UNMARKED"],
 ]);
 
-function labWrite(write) {
+function gradingWrite(write) {
   return async (request, response) => {
     const connection = await pool.getConnection();
     try {
@@ -1154,7 +1176,7 @@ async function hasEarlierOpenAttendance(connection, lab) {
 
 const earlierAttendanceError = "Lock the earlier lab first.";
 
-router.put("/teacher/lab-results", requireRole("teacher"), labWrite(async (connection, request) => {
+router.put("/teacher/lab-results", requireRole("teacher"), gradingWrite(async (connection, request) => {
   const enrollmentId = toId(request.body.enrollmentId);
   const labId = toId(request.body.labId);
   const writesAttendance = Object.hasOwn(request.body, "attendance");
@@ -1214,7 +1236,7 @@ router.put("/teacher/lab-results", requireRole("teacher"), labWrite(async (conne
   );
 }));
 
-router.post("/teacher/labs/:labId/attendance-lock", requireRole("teacher"), labWrite(async (connection, request) => {
+router.post("/teacher/labs/:labId/attendance-lock", requireRole("teacher"), gradingWrite(async (connection, request) => {
   const labId = toId(request.params.labId);
   const groupCode = request.body.labGroupId;
   if (!labId || typeof groupCode !== "string" || !groupCode) {
@@ -1260,7 +1282,7 @@ router.post("/teacher/labs/:labId/attendance-lock", requireRole("teacher"), labW
   );
 }));
 
-router.post("/teacher/lab-results/make-up", requireRole("teacher"), labWrite(async (connection, request) => {
+router.post("/teacher/lab-results/make-up", requireRole("teacher"), gradingWrite(async (connection, request) => {
   const enrollmentId = toId(request.body.enrollmentId);
   const labId = toId(request.body.labId);
   if (!enrollmentId || !labId) return { status: 400, error: "Choose a valid enrollment and lab." };
@@ -1280,6 +1302,74 @@ router.post("/teacher/lab-results/make-up", requireRole("teacher"), labWrite(asy
     [labId, enrollmentId, groupLocked]
   );
   if (!result.affectedRows) return { status: 409, error: "Only a locked absence can be marked as made up." };
+}));
+
+const finalExamPath = "/teacher/offerings/:offeringId/final-exam/:labGroupCode";
+
+function finalExamWrite(write) {
+  return gradingWrite(async (connection, request) => {
+    const offeringId = toId(request.params.offeringId);
+    if (!offeringId) return { status: 400, error: "Choose a valid offering." };
+
+    const teacherId = await getTeacherId(connection, request.user.id);
+    const [[assignment]] = await connection.execute(
+      `SELECT tsa.lab_group_id AS labGroupId FROM teacher_subject_assignments tsa
+       JOIN lab_groups lg ON lg.id = tsa.lab_group_id
+       WHERE tsa.teacher_id = ? AND tsa.subject_group_offering_id = ? AND lg.code = ?
+       FOR UPDATE`,
+      [teacherId, offeringId, request.params.labGroupCode]
+    );
+    if (!assignment) return { status: 404, error: "You are not assigned to this lab group." };
+    const { labGroupId } = assignment;
+
+    await connection.execute("CALL assert_final_exam_ready(?, ?)", [offeringId, labGroupId]);
+    const [[lock]] = await connection.execute(
+      `SELECT locked_at FROM lab_group_final_exam_locks
+       WHERE subject_group_offering_id = ? AND lab_group_id = ?`,
+      [offeringId, labGroupId]
+    );
+    return write(connection, request, { offeringId, labGroupId, teacherId, locked: Boolean(lock) });
+  });
+}
+
+router.put(finalExamPath, requireRole("teacher"), finalExamWrite(async (connection, request, group) => {
+  const enrollmentId = toId(request.body?.enrollmentId);
+  const result = request.body?.result;
+  if (!enrollmentId) return { status: 400, error: "Choose a valid enrollment." };
+  if (result !== null && result !== "ABSENT" &&
+      (!Number.isInteger(result) || result < 0 || result > 60)) {
+    return { status: 400, error: "Enter a whole number from 0 to 60 or mark the student absent." };
+  }
+  if (group.locked) return { status: 409, error: "Final exam grades are locked." };
+
+  const [[enrollment]] = await connection.execute(
+    `SELECT id FROM student_subject_enrollments
+     WHERE id = ? AND subject_group_offering_id = ? AND lab_group_id = ?`,
+    [enrollmentId, group.offeringId, group.labGroupId]
+  );
+  if (!enrollment) return { status: 404, error: "Enrollment is not assigned to this lab group." };
+  if (result === null) {
+    await connection.execute(
+      "DELETE FROM student_final_exam_results WHERE student_subject_enrollment_id = ?",
+      [enrollmentId]
+    );
+  } else {
+    const score = result === "ABSENT" ? null : result;
+    await connection.execute(
+      `INSERT INTO student_final_exam_results (student_subject_enrollment_id, exam_score)
+       VALUES (?, ?) ON DUPLICATE KEY UPDATE exam_score = ?`,
+      [enrollmentId, score, score]
+    );
+  }
+}));
+
+router.post(`${finalExamPath}/finish`, requireRole("teacher"), finalExamWrite(async (connection, _request, group) => {
+  if (group.locked) return;
+  await connection.execute(
+    `INSERT INTO lab_group_final_exam_locks (subject_group_offering_id, lab_group_id, locked_by_teacher_id)
+     VALUES (?, ?, ?)`,
+    [group.offeringId, group.labGroupId, group.teacherId]
+  );
 }));
 
 router.put("/teacher/exam-results", requireRole("teacher"), async (request, response) => {

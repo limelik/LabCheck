@@ -5,6 +5,7 @@ import { useLabChange } from "../../context/LabChangeContext.jsx";
 import { usePreferences } from "../../i18n/preferences.js";
 
 export default function TeacherSidebar({
+  canShowFinalExam,
   onOpenHome,
   pendingRequestCount,
   selectedSubject,
@@ -170,7 +171,18 @@ export default function TeacherSidebar({
         </button>
       </div>
 
-      <div style={{ marginTop: "0.75rem" }}>
+      {canShowFinalExam && (
+        <div className="teacher-sidebar-action">
+          <button type="button"
+            className={"sidebar-pill progress-pill " + (view === "finalExam" ? "sidebar-pill-active" : "")}
+            onClick={() => setView("finalExam")}
+          >
+            {t("Final Exam")}
+          </button>
+        </div>
+      )}
+
+      <div className="teacher-sidebar-action">
         <button
           className={
             "sidebar-pill progress-pill " + (view === "requests" ? "sidebar-pill-active" : "")

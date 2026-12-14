@@ -46,3 +46,7 @@
 .progress-pill:hover {
   background: var(--accent-soft) !important;
 }
+
+.teacher-sidebar-action {
+  margin-top: 0.75rem;
+}

@@ -1,13 +1,14 @@
 import { useLabChange } from "../../context/LabChangeContext.jsx";
 import "./TeacherHome.css";
 import { usePreferences } from "../../i18n/preferences.js";
+import { labGroupLabel } from "../../data/groupLabels.js";
 
 export default function TeacherHome({ onOpenClass }) {
   const { t } = usePreferences();
   const {
     currentTeacher, teacherAssignments, offeringsById, subjectsById,
     academicGroupsById, labGroupsById,
-    isFirstMidtermLockedForOffering, isSecondMidtermLockedForOffering,
+    isFirstMidtermLockedForOffering, isSecondMidtermLockedForOffering, isLabGroupMidtermLocked, teacherProgressByOffering,
   } = useLabChange();
   const classesByOffering = new Map();
   teacherAssignments.filter((assignment) => assignment.teacherId === currentTeacher.id)
@@ -52,6 +53,8 @@ export default function TeacherHome({ onOpenClass }) {
               const secondLocked = isSecondMidtermLockedForOffering(offering.id);
               const midtermNo = firstLocked ? 2 : 1;
               const group = academicGroupsById[offering.academicGroupId];
+              const sortedGroupIds = [...labGroupIds].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+              const finalExamGroupIds = sortedGroupIds.filter((id) => isLabGroupMidtermLocked(offering.id, id, 2));
               return (
                 <article className="teacher-class-card" key={offering.id}>
                   <div className="teacher-class-heading">
@@ -67,7 +70,7 @@ export default function TeacherHome({ onOpenClass }) {
                   <div className="teacher-class-progress">
                     <p>{t("Progress overview")}</p>
                     <div className="teacher-class-groups">
-                      {[...labGroupIds].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true })).map((labGroupId) => (
+                      {sortedGroupIds.map((labGroupId) => (
                         <button type="button" className="table-btn edit" key={labGroupId}
                           aria-label={t("Progress overview for {0}, {1}", subjectsById[offering.subjectId]?.name, labGroupsById[labGroupId]?.name ?? labGroupId)}
                           onClick={() => onOpenClass(offering, "progress", labGroupId, midtermNo)}>
@@ -75,6 +78,21 @@ export default function TeacherHome({ onOpenClass }) {
                         </button>
                       ))}
                     </div>
+                    {finalExamGroupIds.length > 0 && (
+                      <div className="teacher-class-groups teacher-class-final-actions">
+                        {finalExamGroupIds.map((labGroupId) => {
+                          const released = teacherProgressByOffering[offering.id]?.[labGroupId]?.students
+                            .some(({ courseResult }) => Boolean(courseResult?.releasedAt));
+                          const groupLabel = labGroupLabel(offering.academicGroupId, labGroupId);
+                          return (
+                            <button type="button" className="primary-button" key={labGroupId}
+                              onClick={() => onOpenClass(offering, "finalExam", labGroupId, 2)}>
+                              {t(released ? "View Final Results · {0}" : "Grade Final Exam · {0}", groupLabel)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </article>
               );

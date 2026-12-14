@@ -349,6 +349,18 @@ export function LabChangeProvider({ children }) {
     (details) => mutate("/api/teacher/exam-results", "PUT", details),
     [mutate]
   );
+  const saveFinalExamResult = useCallback(
+    (offeringId, labGroupId, details) => mutate(
+      `/api/teacher/offerings/${offeringId}/final-exam/${encodeURIComponent(labGroupId)}`, "PUT", details
+    ),
+    [mutate]
+  );
+  const finishFinalExam = useCallback(
+    (offeringId, labGroupId) => mutate(
+      `/api/teacher/offerings/${offeringId}/final-exam/${encodeURIComponent(labGroupId)}/finish`, "POST", {}
+    ),
+    [mutate]
+  );
   const uploadLabAttachment = useCallback(async (labId, file) => {
     const body = new FormData();
     body.append("file", file);
@@ -469,6 +481,8 @@ export function LabChangeProvider({ children }) {
     markLabMadeUp,
     attendanceLocksByLab: data?.attendanceLocksByLab ?? EMPTY_OBJECT,
     saveExamResult,
+    saveFinalExamResult,
+    finishFinalExam,
     uploadLabAttachment,
     deleteLabAttachment,
     getOfferingForGroup,

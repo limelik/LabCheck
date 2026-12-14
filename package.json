@@ -12,7 +12,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "seed:demo-content": "node scripts/seed-demo-content.js"
+    "seed:demo-content": "node scripts/seed-demo-content.js",
+    "seed:final-exam-demo": "node scripts/seed-final-exam-demo.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

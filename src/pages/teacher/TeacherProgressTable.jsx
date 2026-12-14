@@ -9,7 +9,7 @@ import { midtermFieldId } from "../../data/midtermReadiness.js";
 import MidtermControls from "./MidtermControls.jsx";
 import { usePreferences } from "../../i18n/preferences.js";
 
-export default function TeacherProgressTable({ groupId, offeringId, subgroupId, onNavigateToMissing, progressTarget }) {
+export default function TeacherProgressTable({ groupId, offeringId, subgroupId, onNavigateToMissing, onOpenFinalExam, progressTarget }) {
   const { t } = usePreferences();
   const {
     attendanceLocksByLab,
@@ -203,7 +203,12 @@ export default function TeacherProgressTable({ groupId, offeringId, subgroupId, 
   return (
     <div>
       <MidtermControls offeringId={offeringId} onNavigateToMissing={onNavigateToMissing} />
-      <h2>{t("Progress Overview — {0} — midterm {1}", labGroupLabel(groupId, subgroupId), activeMidterm)}</h2>
+      <div className="placement-card-header">
+        <h2>{t("Progress Overview — {0} — midterm {1}", labGroupLabel(groupId, subgroupId), activeMidterm)}</h2>
+        {activeMidterm === 2 && onOpenFinalExam && (
+          <button type="button" className="primary-button" onClick={onOpenFinalExam}>{t("Final Exam")}</button>
+        )}
+      </div>
 
       {!readOnly && nextAttendanceLab && !nextLabInThisMidterm && (
         <p className="placement-meta">{t("Lock Lab {0} in Midterm {1} first.", getLabNumber(nextAttendanceLab), nextAttendanceLab.midtermNo)}</p>

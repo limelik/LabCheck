@@ -544,6 +544,25 @@ textarea:focus-visible {
   cursor: not-allowed;
 }
 
+.export-btn {
+  background: var(--accent);
+  color: white;
+  padding: 0.45rem 1rem;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.export-btn:hover:enabled {
+  background: var(--accent-hover);
+}
+
+.export-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* Keep wide tables inside their panels on narrow screens. */
 .table-scroll,
 .card:has(> .admin-table),

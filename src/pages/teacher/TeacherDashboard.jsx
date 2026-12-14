@@ -4,6 +4,7 @@ import TeacherHome from "./TeacherHome.jsx";
 import TeacherSidebar from "./TeacherSidebar.jsx";
 import TeacherLabManager from "./TeacherLabManager.jsx";
 import TeacherProgressTable from "./TeacherProgressTable.jsx";
+import TeacherFinalExam from "./TeacherFinalExam.jsx";
 import { useLabChange } from "../../context/LabChangeContext.jsx";
 import { usePreferences } from "../../i18n/preferences.js";
 
@@ -29,6 +30,7 @@ export default function TeacherDashboard() {
     approveLabChangeRequest,
     currentTeacher,
     getEnrichedEnrollmentById,
+    isLabGroupMidtermLocked,
     labChangeRequests,
     rejectLabChangeRequest,
     teacherAssignments,
@@ -50,6 +52,8 @@ export default function TeacherDashboard() {
     }
   };
   const [view, setView] = useState("labs");
+  const canShowFinalExam = selectedOffering !== null && selectedSubgroup !== null &&
+    isLabGroupMidtermLocked(selectedOffering, selectedSubgroup, 2);
 
   const openHome = () => {
     setSelectedSubject(null);
@@ -122,6 +126,7 @@ export default function TeacherDashboard() {
     <DashboardLayout>
       <div className="teacher-layout">
         <TeacherSidebar
+          canShowFinalExam={canShowFinalExam}
           onOpenHome={openHome}
           pendingRequestCount={pendingRows.length}
           selectedGroup={selectedGroup}
@@ -197,11 +202,24 @@ export default function TeacherDashboard() {
               <TeacherProgressTable
                 groupId={selectedGroup}
                 offeringId={selectedOffering}
+                onOpenFinalExam={canShowFinalExam ? () => setView("finalExam") : undefined}
                 onNavigateToMissing={navigateToMissing}
                 progressTarget={progressTarget}
                 subgroupId={selectedSubgroup}
               />
             )}
+
+          {view === "finalExam" && canShowFinalExam && (
+            <TeacherFinalExam
+              key={`${selectedOffering}:${selectedSubgroup}`}
+              offeringId={selectedOffering}
+              labGroupId={selectedSubgroup}
+              onBack={() => {
+                selectMidtermForOffering(selectedOffering, 2);
+                setView("progress");
+              }}
+            />
+          )}
         </div>
       </div>
     </DashboardLayout>
